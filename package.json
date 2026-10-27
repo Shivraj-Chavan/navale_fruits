@@ -1,0 +1,14 @@
+{
+  "name": "navale-fruits-vegetables-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack React + Tailwind CSS + Node.js + MySQL website and Admin Panel for Navale Fruits & Vegetables",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "start:backend": "npm --prefix backend start",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "build:frontend": "npm --prefix frontend run build"
+  }
+}
+

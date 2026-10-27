@@ -1,0 +1,79 @@
+# ==========================================
+# Dependencies
+# ==========================================
+node_modules/
+**/node_modules/
+# ==========================================
+# Environment variables and secrets
+# ==========================================
+.env
+.env.*
+!.env.example
+**/.env
+*/.env.
+!**/.env.example
+# ==========================================
+# Frontend - React + Vite
+# ==========================================
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+# ==========================================
+# Backend - Uploads
+# Keep uploaded product images locally
+# ==========================================
+backend/uploads/*
+!backend/uploads/.gitkeep
+# ==========================================
+# Logs
+# ==========================================
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+# ==========================================
+# OS generated files
+# ==========================================
+.DS_Store
+Thumbs.db
+Desktop.ini
+# ==========================================
+# Editor and IDE
+# ==========================================
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+# ==========================================
+# Temporary files
+# ==========================================
+tmp/
+temp/
+.cache/
+*.tmp
+*.bak
+# ==========================================
+# Testing and coverage
+# ==========================================
+coverage/
+.nyc_output/
+# ==========================================
+# Build and deployment artifacts
+# ==========================================
+build/
+out/
+.next/
+.turbo/
+# ==========================================
+# Database files and backups
+# ==========================================
+*.sqlite
+*.sqlite3
+*.db
+*.sql.gz
+*.dump
+backups/

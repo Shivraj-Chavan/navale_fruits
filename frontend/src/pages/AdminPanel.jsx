@@ -18,13 +18,91 @@ const SIDEBAR_ITEMS = [
   // { id: "settings", label: "Store Settings", icon: "⚙️", badge: "Soon" },
 ];
 
+const DEFAULT_VARIANTS = [
+  { unit: "250 gm", price: "", enabled: true },
+  { unit: "500 gm", price: "", enabled: true },
+  { unit: "1 kg", price: "", enabled: true },
+];
+
+const PRESET_UNITS = [
+  "250 gm",
+  "500 gm",
+  "1 kg",
+  "2 kg",
+  "5 kg",
+  "per dozen",
+  "per pack",
+  "per piece",
+];
+
+function buildProductVariants(product) {
+  if (Array.isArray(product?.variants) && product.variants.length > 0) {
+    return product.variants.map((v) => ({
+      unit: String(v.unit || "1 kg"),
+      price: v.price !== undefined && v.price !== null ? String(v.price) : "",
+      enabled: Boolean(v.enabled),
+    }));
+  }
+  const basePrice = Number(product?.price) || 0;
+  const unit = (product?.unit || "per kg").trim();
+  const isKg =
+    unit.toLowerCase() === "per kg" ||
+    unit.toLowerCase() === "1 kg" ||
+    unit.toLowerCase() === "1kg" ||
+    unit.toLowerCase() === "kg";
+
+  if (isKg) {
+    return [
+      {
+        unit: "250 gm",
+        price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "",
+        enabled: true,
+      },
+      {
+        unit: "500 gm",
+        price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "",
+        enabled: true,
+      },
+      {
+        unit: "1 kg",
+        price: basePrice ? String(basePrice) : "",
+        enabled: true,
+      },
+    ];
+  }
+
+  return [
+    {
+      unit: "250 gm",
+      price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "",
+      enabled: false,
+    },
+    {
+      unit: "500 gm",
+      price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "",
+      enabled: false,
+    },
+    {
+      unit: "1 kg",
+      price: basePrice ? String(basePrice) : "",
+      enabled: false,
+    },
+    {
+      unit: unit,
+      price: basePrice ? String(basePrice) : "",
+      enabled: true,
+    },
+  ];
+}
+
 const emptyForm = {
   name: "",
   category: "fruits",
   label: "Fresh pick",
   description: "",
   price: "",
-  unit: "per kg",
+  unit: "1 kg",
+  variants: DEFAULT_VARIANTS.map((v) => ({ ...v })),
   stock_quantity: 50,
   imageUrl: "",
   is_available: true,
@@ -126,7 +204,10 @@ export default function AdminPanel() {
 
   const openAddModal = () => {
     setEditingProduct(null);
-    setFormData(emptyForm);
+    setFormData({
+      ...emptyForm,
+      variants: DEFAULT_VARIANTS.map((v) => ({ ...v })),
+    });
     setSelectedFile(null);
     setFilePreview("");
     setRemoveCurrentImage(false);
@@ -136,13 +217,17 @@ export default function AdminPanel() {
 
   const openEditModal = (product) => {
     setEditingProduct(product);
+    const productVariants = buildProductVariants(product);
+    const firstActive =
+      productVariants.find((v) => v.enabled) || productVariants[0];
     setFormData({
       name: product.name || "",
       category: product.category || "fruits",
       label: product.label || "Fresh pick",
       description: product.description || product.desc || "",
-      price: product.price ?? "",
-      unit: product.unit || "per kg",
+      price: firstActive?.price ?? product.price ?? "",
+      unit: firstActive?.unit || product.unit || "1 kg",
+      variants: productVariants,
       stock_quantity:
         product.stock_quantity !== undefined && product.stock_quantity !== null
           ? product.stock_quantity
@@ -180,6 +265,33 @@ export default function AdminPanel() {
 
   const handleSubmitForm = async (e) => {
     e.preventDefault();
+
+    const cleanedVariants = (formData.variants || [])
+      .map((v) => ({
+        unit: String(v.unit || "").trim(),
+        price: Number(v.price || 0),
+        enabled: Boolean(v.enabled),
+      }))
+      .filter((v) => v.unit);
+
+    const enabledList = cleanedVariants.filter((v) => v.enabled);
+    if (enabledList.length === 0) {
+      showToast("Please keep at least one weight/unit option turned ON.");
+      return;
+    }
+
+    const invalidPriceVariant = enabledList.find(
+      (v) => !Number.isFinite(v.price) || v.price <= 0
+    );
+    if (invalidPriceVariant) {
+      showToast(
+        `Please enter a valid price for "${invalidPriceVariant.unit}".`
+      );
+      return;
+    }
+
+    const primaryVariant = enabledList[0];
+
     setSubmitting(true);
     try {
       const payload = new FormData();
@@ -187,8 +299,9 @@ export default function AdminPanel() {
       payload.append("category", formData.category);
       payload.append("label", formData.label);
       payload.append("description", formData.description);
-      payload.append("price", formData.price);
-      payload.append("unit", formData.unit);
+      payload.append("price", String(primaryVariant.price));
+      payload.append("unit", primaryVariant.unit);
+      payload.append("variants", JSON.stringify(cleanedVariants));
       payload.append("stock_quantity", String(formData.stock_quantity ?? 0));
       payload.append("is_available", String(formData.is_available));
 
@@ -287,6 +400,62 @@ export default function AdminPanel() {
         )
       );
       showToast(`${product.name} quantity updated to ${clamped}`);
+    } catch (err) {
+      showToast(err.message);
+      fetchProducts();
+    }
+  };
+
+  const handleToggleVariantInTable = async (product, unitToToggle) => {
+    const currentVariants = buildProductVariants(product);
+    const updatedVariants = currentVariants.map((v) =>
+      v.unit === unitToToggle ? { ...v, enabled: !v.enabled } : v
+    );
+
+    const toggledItem = updatedVariants.find((v) => v.unit === unitToToggle);
+
+    // Optimistically update UI
+    setProducts((prev) =>
+      prev.map((p) => {
+        if (p.id !== product.id) return p;
+        const activeList = updatedVariants.filter((v) => v.enabled);
+        const firstActive = activeList[0] || updatedVariants[0];
+        return {
+          ...p,
+          variants: updatedVariants.map((v) => ({
+            ...v,
+            price: Number(v.price || 0),
+          })),
+          price: Number(firstActive?.price || p.price),
+          unit: firstActive?.unit || p.unit,
+          is_available:
+            Boolean(p.is_available) &&
+            Number(p.stock_quantity ?? 50) > 0 &&
+            activeList.length > 0,
+        };
+      })
+    );
+
+    try {
+      const res = await fetch(`/api/products/${product.id}/variants`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          variants: updatedVariants.map((v) => ({
+            unit: v.unit,
+            price: Number(v.price || 0),
+            enabled: Boolean(v.enabled),
+          })),
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update weight option");
+      const saved = await res.json();
+      setProducts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
+      showToast(
+        `${product.name} (${unitToToggle}) turned ${
+          toggledItem?.enabled ? "ON" : "OFF"
+        }`
+      );
     } catch (err) {
       showToast(err.message);
       fetchProducts();
@@ -407,7 +576,7 @@ export default function AdminPanel() {
         <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-[#e5e8df] p-8">
           <div className="flex flex-col items-center text-center mb-6">
             <img
-              src="/assets/navale-logo.png"
+              src="/assets/update_logo.png"
               alt="Navale Logo"
               className="h-16 object-contain mb-3"
             />
@@ -486,7 +655,7 @@ export default function AdminPanel() {
           <Link to="/" className="flex items-center gap-3">
             <div className="bg-white rounded-xl p-1.5 h-11 w-14 flex items-center justify-center shrink-0">
               <img
-                src="/assets/navale-logo.png"
+                src="/assets/update_logo.png"
                 alt="Navale"
                 className="max-h-full max-w-full object-contain"
               />
@@ -802,7 +971,7 @@ export default function AdminPanel() {
                           <th className="py-3 px-4">Image</th>
                           <th className="py-3 px-4">Product Details</th>
                           <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Price &amp; Unit</th>
+                          <th className="py-3 px-4">Weights &amp; Prices (ON / OFF)</th>
                           <th className="py-3 px-4">Stock Quantity</th>
                           <th className="py-3 px-4">Availability</th>
                           <th className="py-3 px-4 text-right">Actions</th>
@@ -899,14 +1068,44 @@ export default function AdminPanel() {
                                 </span>
                               </td>
 
-                              {/* Price & Unit */}
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <span className="text-sm font-extrabold text-[#123d2b]">
-                                  {money(product.price)}
-                                </span>{" "}
-                                <span className="text-[11px] text-[#667168]">
-                                  {product.unit}
-                                </span>
+                              {/* Weights & Prices with 1-Click ON/OFF Toggles */}
+                              <td className="py-2.5 px-4">
+                                <div className="flex flex-wrap gap-1.5 min-w-[210px] max-w-[300px]">
+                                  {buildProductVariants(product).map((v) => (
+                                    <button
+                                      key={v.unit}
+                                      type="button"
+                                      onClick={() =>
+                                        handleToggleVariantInTable(
+                                          product,
+                                          v.unit
+                                        )
+                                      }
+                                      title={`Click to turn ${v.unit} ${
+                                        v.enabled ? "OFF (Hide)" : "ON (Show)"
+                                      }`}
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                                        v.enabled
+                                          ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
+                                          : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-70"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase ${
+                                          v.enabled
+                                            ? "bg-[#123d2b] text-white"
+                                            : "bg-gray-300 text-gray-700"
+                                        }`}
+                                      >
+                                        {v.enabled ? "ON" : "OFF"}
+                                      </span>
+                                      <span>{v.unit}</span>
+                                      <span className="font-extrabold">
+                                        {money(v.price)}
+                                      </span>
+                                    </button>
+                                  ))}
+                                </div>
                               </td>
 
                               {/* Stock Quantity Stepper + Direct Input + Badge */}
@@ -1193,39 +1392,199 @@ export default function AdminPanel() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-extrabold mb-1.5">
-                    Price (₹) *
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    required
-                    placeholder="e.g. 180"
-                    value={formData.price}
-                    onChange={(e) => {
-                      const cleaned = e.target.value.replace(/[^0-9.]/g, "");
-                      setFormData((prev) => ({ ...prev, price: cleaned }));
+              {/* Weights / Units & Prices with ON / OFF Toggles */}
+              <div className="p-4 rounded-2xl bg-[#f8f7ef] border border-[#e5e8df] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <label className="block text-xs font-extrabold text-[#18251d]">
+                      Weights / Units &amp; Prices *
+                    </label>
+                    <span className="text-[11px] text-[#667168]">
+                      Turn <strong>ON</strong> the weights you want to show (e.g.{" "}
+                      <strong>250 gm</strong> ON, <strong>500 gm</strong> OFF)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const list = formData.variants || [];
+                      const kgRow = list.find(
+                        (v) =>
+                          v.unit.toLowerCase() === "1 kg" ||
+                          v.unit.toLowerCase() === "per kg"
+                      );
+                      const kgPrice = Number(kgRow?.price || 0);
+                      if (!kgPrice) {
+                        showToast("Enter the 1 kg price first to auto-calculate 250g & 500g.");
+                        return;
+                      }
+                      setFormData((prev) => ({
+                        ...prev,
+                        variants: (prev.variants || []).map((v) => {
+                          if (v.unit.toLowerCase() === "250 gm") {
+                            return {
+                              ...v,
+                              price: String(Math.max(1, Math.round(kgPrice * 0.25))),
+                            };
+                          }
+                          if (v.unit.toLowerCase() === "500 gm") {
+                            return {
+                              ...v,
+                              price: String(Math.max(1, Math.round(kgPrice * 0.5))),
+                            };
+                          }
+                          return v;
+                        }),
+                      }));
                     }}
-                    className="w-full px-3.5 py-2.5 text-sm font-semibold text-[#18251d] border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
-                  />
+                    className="px-2.5 py-1 rounded-lg bg-[#e4f0c6] hover:bg-[#d8ef9a] text-[#123d2b] text-[10px] font-extrabold cursor-pointer border-0 transition"
+                  >
+                    ⚡ Auto-fill 250g &amp; 500g from 1kg
+                  </button>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-extrabold mb-1.5">
-                    Unit *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="per kg / per pack / per dozen"
-                    value={formData.unit}
-                    onChange={(e) =>
-                      setFormData((prev) => ({ ...prev, unit: e.target.value }))
+                {/* Variant Rows */}
+                <div className="space-y-2">
+                  {(formData.variants || []).map((variant, idx) => (
+                    <div
+                      key={idx}
+                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
+                        variant.enabled
+                          ? "bg-white border-[#8ebd35]"
+                          : "bg-[#f1f2ee] border-[#dfe5da] opacity-75"
+                      }`}
+                    >
+                      {/* ON / OFF Toggle Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFormData((prev) => ({
+                            ...prev,
+                            variants: prev.variants.map((item, i) =>
+                              i === idx
+                                ? { ...item, enabled: !item.enabled }
+                                : item
+                            ),
+                          }));
+                        }}
+                        className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 shrink-0 transition ${
+                          variant.enabled
+                            ? "bg-[#123d2b] text-white"
+                            : "bg-gray-300 text-gray-700"
+                        }`}
+                      >
+                        {variant.enabled ? "● ON" : "○ OFF"}
+                      </button>
+
+                      {/* Unit Name Input */}
+                      <input
+                        type="text"
+                        placeholder="e.g. 250 gm"
+                        value={variant.unit}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFormData((prev) => ({
+                            ...prev,
+                            variants: prev.variants.map((item, i) =>
+                              i === idx ? { ...item, unit: val } : item
+                            ),
+                          }));
+                        }}
+                        className="w-28 sm:w-32 px-2.5 py-1.5 text-xs font-bold text-[#18251d] border border-[#dfe5da] rounded-lg bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
+                      />
+
+                      {/* Price Input for this Unit */}
+                      <div className="flex-1 flex items-center gap-1.5 border border-[#dfe5da] rounded-lg bg-[#fcfdf9] px-2.5 py-1.5 focus-within:border-[#123d2b]">
+                        <span className="text-xs font-extrabold text-[#123d2b]">
+                          ₹
+                        </span>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="Price"
+                          value={variant.price}
+                          onChange={(e) => {
+                            const cleaned = e.target.value.replace(
+                              /[^0-9.]/g,
+                              ""
+                            );
+                            setFormData((prev) => ({
+                              ...prev,
+                              variants: prev.variants.map((item, i) =>
+                                i === idx ? { ...item, price: cleaned } : item
+                              ),
+                            }));
+                          }}
+                          className="w-full text-xs font-extrabold text-[#18251d] bg-transparent border-0 outline-none"
+                        />
+                      </div>
+
+                      {/* Remove Row Button (if more than 1 row) */}
+                      {(formData.variants || []).length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormData((prev) => ({
+                              ...prev,
+                              variants: prev.variants.filter(
+                                (_, i) => i !== idx
+                              ),
+                            }));
+                          }}
+                          className="w-7 h-7 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-xs font-bold grid place-items-center cursor-pointer border-0 shrink-0"
+                          title="Remove this unit option"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Quick Add Unit Pills */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[10px] font-bold text-[#667168] mr-1">
+                    Quick add unit:
+                  </span>
+                  {PRESET_UNITS.map((preset) => {
+                    const exists = (formData.variants || []).some(
+                      (v) => v.unit.toLowerCase() === preset.toLowerCase()
+                    );
+                    if (exists) return null;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() =>
+                          setFormData((prev) => ({
+                            ...prev,
+                            variants: [
+                              ...(prev.variants || []),
+                              { unit: preset, price: "", enabled: true },
+                            ],
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-full bg-white hover:bg-[#123d2b] text-[#123d2b] hover:text-white border border-[#dfe5da] text-[10px] font-bold cursor-pointer transition"
+                      >
+                        + {preset}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        variants: [
+                          ...(prev.variants || []),
+                          { unit: "", price: "", enabled: true },
+                        ],
+                      }))
                     }
-                    className="w-full px-3.5 py-2.5 text-xs text-[#18251d] border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
-                  />
+                    className="px-2.5 py-1 rounded-full bg-[#123d2b] text-white text-[10px] font-bold cursor-pointer border-0"
+                  >
+                    + Custom Unit
+                  </button>
                 </div>
               </div>
 

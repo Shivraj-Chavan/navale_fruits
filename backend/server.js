@@ -9,7 +9,7 @@ require("dotenv").config();
 const { initDatabase, getPool } = require("./db");
 
 const app = express();
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 
 // Frontend production build: ../frontend/dist
 const frontendDistPath = path.join(__dirname, "..", "frontend", "dist");
@@ -92,12 +92,108 @@ function deleteLocalFileIfUploaded(imagePath) {
   }
 }
 
+// Build default variants when a product has no stored variants JSON yet
+function buildDefaultVariants(price, unit) {
+  const basePrice = Number(price) || 0;
+  const cleanUnit = (unit || "per kg").trim();
+  const isKg =
+    cleanUnit.toLowerCase() === "per kg" ||
+    cleanUnit.toLowerCase() === "1 kg" ||
+    cleanUnit.toLowerCase() === "1kg" ||
+    cleanUnit.toLowerCase() === "kg";
+
+  if (isKg) {
+    return [
+      {
+        unit: "250 gm",
+        price: Math.max(1, Math.round(basePrice * 0.25)),
+        enabled: true,
+      },
+      {
+        unit: "500 gm",
+        price: Math.max(1, Math.round(basePrice * 0.5)),
+        enabled: true,
+      },
+      {
+        unit: "1 kg",
+        price: basePrice,
+        enabled: true,
+      },
+    ];
+  }
+
+  return [
+    {
+      unit: "250 gm",
+      price: Math.max(1, Math.round(basePrice * 0.25)),
+      enabled: false,
+    },
+    {
+      unit: "500 gm",
+      price: Math.max(1, Math.round(basePrice * 0.5)),
+      enabled: false,
+    },
+    {
+      unit: "1 kg",
+      price: basePrice,
+      enabled: false,
+    },
+    {
+      unit: cleanUnit,
+      price: basePrice,
+      enabled: true,
+    },
+  ];
+}
+
+function normalizeVariants(rawVariants, fallbackPrice, fallbackUnit) {
+  let list = rawVariants;
+  if (typeof rawVariants === "string" && rawVariants.trim()) {
+    try {
+      list = JSON.parse(rawVariants);
+    } catch {
+      list = null;
+    }
+  }
+
+  if (!Array.isArray(list) || list.length === 0) {
+    return buildDefaultVariants(fallbackPrice, fallbackUnit);
+  }
+
+  const sanitized = list
+    .map((item) => {
+      if (!item || !item.unit) return null;
+      const p = Number(item.price);
+      return {
+        unit: String(item.unit).trim(),
+        price: Number.isFinite(p) && p >= 0 ? p : 0,
+        enabled:
+          item.enabled === true ||
+          item.enabled === "true" ||
+          item.enabled === 1 ||
+          item.enabled === "1",
+      };
+    })
+    .filter(Boolean);
+
+  return sanitized.length > 0
+    ? sanitized
+    : buildDefaultVariants(fallbackPrice, fallbackUnit);
+}
+
 // Format product database rows
 function formatProductRow(row) {
   const stockQty =
     row.stock_quantity !== undefined && row.stock_quantity !== null
       ? Number(row.stock_quantity)
       : 50;
+
+  const variants = normalizeVariants(row.variants, row.price, row.unit);
+  const enabledVariants = variants.filter((v) => v.enabled);
+  const primaryVariant = enabledVariants[0] || variants[0] || {
+    unit: row.unit || "per kg",
+    price: Number(row.price) || 0,
+  };
 
   return {
     id: row.id,
@@ -106,11 +202,13 @@ function formatProductRow(row) {
     label: row.label || "Fresh pick",
     desc: row.description || "",
     description: row.description || "",
-    price: Number(row.price),
-    unit: row.unit || "per kg",
+    price: Number(primaryVariant.price ?? row.price),
+    unit: primaryVariant.unit || row.unit || "per kg",
+    variants,
     stock_quantity: stockQty,
     image: row.image || "",
-    is_available: Boolean(row.is_available) && stockQty > 0,
+    is_available:
+      Boolean(row.is_available) && stockQty > 0 && enabledVariants.length > 0,
   };
 }
 
@@ -168,19 +266,32 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
       description = "",
       desc = "",
       price,
-      unit = "per kg",
+      unit = "1 kg",
+      variants: rawVariants,
       stock_quantity = 50,
       imageUrl = "",
       is_available = "true",
     } = req.body;
 
-    if (!name || !category || price === undefined || price === "") {
+    if (!name || !category) {
       return res.status(400).json({
-        message: "Name, category, and price are required.",
+        message: "Name and category are required.",
       });
     }
 
-    const parsedPrice = Number(price);
+    const normalizedVariants = normalizeVariants(
+      rawVariants,
+      price !== undefined && price !== "" ? Number(price) : 0,
+      unit
+    );
+    const firstActive =
+      normalizedVariants.find((v) => v.enabled) || normalizedVariants[0];
+
+    const parsedPrice =
+      price !== undefined && price !== ""
+        ? Number(price)
+        : Number(firstActive?.price ?? 0);
+    const finalUnit = (firstActive?.unit || unit || "1 kg").trim();
     const parsedQty = Number(stock_quantity);
 
     if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
@@ -215,16 +326,17 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
     const [result] = await pool.query(
       `INSERT INTO products
        (name, category, label, description, price, unit,
-        stock_quantity, image, is_available)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        stock_quantity, variants, image, is_available)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         name.trim(),
         category.trim(),
         label.trim(),
         finalDesc.trim(),
         parsedPrice,
-        unit.trim(),
+        finalUnit,
         parsedQty,
+        JSON.stringify(normalizedVariants),
         finalImage,
         availableFlag,
       ]
@@ -276,13 +388,29 @@ app.put(
         desc,
         price = existing.price,
         unit = existing.unit,
+        variants: rawVariants,
         stock_quantity,
         imageUrl,
         removeImage,
         is_available,
       } = req.body;
 
-      const parsedPrice = Number(price);
+      const normalizedVariants =
+        rawVariants !== undefined
+          ? normalizeVariants(rawVariants, price, unit)
+          : normalizeVariants(existing.variants, price, unit);
+
+      const firstActive =
+        normalizedVariants.find((v) => v.enabled) || normalizedVariants[0];
+
+      const parsedPrice =
+        rawVariants !== undefined && firstActive
+          ? Number(firstActive.price)
+          : Number(price);
+      const finalUnit =
+        rawVariants !== undefined && firstActive
+          ? String(firstActive.unit).trim()
+          : String(unit).trim();
 
       if (!Number.isFinite(parsedPrice) || parsedPrice < 0) {
         return res.status(400).json({
@@ -353,7 +481,7 @@ app.put(
       await pool.query(
         `UPDATE products
          SET name = ?, category = ?, label = ?, description = ?,
-             price = ?, unit = ?, stock_quantity = ?, image = ?,
+             price = ?, unit = ?, stock_quantity = ?, variants = ?, image = ?,
              is_available = ?
          WHERE id = ?`,
         [
@@ -362,8 +490,9 @@ app.put(
           String(label).trim(),
           String(finalDesc).trim(),
           parsedPrice,
-          String(unit).trim(),
+          finalUnit,
           parsedQty,
+          JSON.stringify(normalizedVariants),
           finalImage,
           availableFlag,
           id,
@@ -442,6 +571,56 @@ const updateStockQuantityHandler = async (req, res) => {
 app.patch("/api/products/:id/quantity", updateStockQuantityHandler);
 app.put("/api/products/:id/quantity", updateStockQuantityHandler);
 app.post("/api/products/:id/quantity", updateStockQuantityHandler);
+
+// Quick update for product variants (toggle 250gm / 500gm / 1kg ON or OFF, or update variant prices)
+const updateVariantsHandler = async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+    const { variants } = req.body;
+
+    const [existingRows] = await pool.query(
+      "SELECT * FROM products WHERE id = ?",
+      [id]
+    );
+
+    if (existingRows.length === 0) {
+      return res.status(404).json({
+        message: "Product not found.",
+      });
+    }
+
+    const existing = existingRows[0];
+    const normalized = normalizeVariants(variants, existing.price, existing.unit);
+    const firstActive = normalized.find((v) => v.enabled) || normalized[0];
+    const nextPrice = firstActive ? Number(firstActive.price) : Number(existing.price);
+    const nextUnit = firstActive ? String(firstActive.unit) : String(existing.unit);
+
+    await pool.query(
+      `UPDATE products
+       SET variants = ?, price = ?, unit = ?
+       WHERE id = ?`,
+      [JSON.stringify(normalized), nextPrice, nextUnit, id]
+    );
+
+    const [updatedRows] = await pool.query(
+      "SELECT * FROM products WHERE id = ?",
+      [id]
+    );
+
+    res.json(formatProductRow(updatedRows[0]));
+  } catch (err) {
+    console.error("Error updating product variants:", err);
+    res.status(500).json({
+      message: "Failed to update product variants",
+      error: err.message,
+    });
+  }
+};
+
+app.patch("/api/products/:id/variants", updateVariantsHandler);
+app.put("/api/products/:id/variants", updateVariantsHandler);
+app.post("/api/products/:id/variants", updateVariantsHandler);
 
 // Toggle product availability
 app.patch("/api/products/:id/availability", async (req, res) => {

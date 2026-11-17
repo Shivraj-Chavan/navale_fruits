@@ -186,6 +186,15 @@ async function initDatabase() {
     console.log("Added stock_quantity column to products table.");
   }
 
+  // Ensure variants JSON column exists for multi-weight/unit options (250gm, 500gm, 1kg, etc.)
+  const [variantCols] = await pool.query(`SHOW COLUMNS FROM products LIKE 'variants'`);
+  if (variantCols.length === 0) {
+    await pool.query(
+      `ALTER TABLE products ADD COLUMN variants LONGTEXT NULL AFTER stock_quantity`
+    );
+    console.log("Added variants column to products table.");
+  }
+
   const [rows] = await pool.query("SELECT COUNT(*) AS count FROM products");
   if (rows[0].count === 0) {
     for (const item of initialProducts) {

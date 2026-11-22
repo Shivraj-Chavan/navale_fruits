@@ -716,14 +716,14 @@ export default function AdminPanel() {
 
       {/* Left Sidebar Navigation */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-[#123d2b] text-white flex flex-col transition-transform duration-200 ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-56 bg-[#123d2b] text-white flex flex-col transition-transform duration-200 shadow-xl lg:shadow-none ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
         {/* Brand Header */}
-        <div className="h-20 px-5 flex items-center justify-between border-b border-white/10">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="bg-white rounded-xl p-1.5 h-11 w-14 flex items-center justify-center shrink-0">
+        <div className="h-14 px-4 flex items-center justify-between border-b border-white/10">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="bg-white rounded-lg p-1 h-9 w-11 flex items-center justify-center shrink-0">
               <img
                 src="/assets/update_logo.png"
                 alt="Navale"
@@ -731,10 +731,10 @@ export default function AdminPanel() {
               />
             </div>
             <div>
-              <span className="text-sm font-extrabold tracking-tight block leading-none text-white">
+              <span className="text-xs font-extrabold tracking-tight block leading-none text-white">
                 Navale Admin
               </span>
-              <span className="text-[10px] text-[#d8ef9a] font-semibold mt-1 block">
+              <span className="text-[9.5px] text-[#d8ef9a] font-semibold mt-0.5 block">
                 Ulwe Store Panel
               </span>
             </div>
@@ -749,8 +749,8 @@ export default function AdminPanel() {
         </div>
 
         {/* Navigation Links */}
-        <div className="p-4 flex-1 space-y-1.5 overflow-y-auto">
-          <div className="px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-widest text-[#d8ef9a]/75">
+        <div className="p-3 flex-1 space-y-1 overflow-y-auto">
+          <div className="px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-widest text-[#d8ef9a]/75">
             Management
           </div>
           {SIDEBAR_ITEMS.map((item) => {
@@ -763,14 +763,14 @@ export default function AdminPanel() {
                   setActiveNav(item.id);
                   setIsSidebarOpen(false);
                 }}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer border-0 text-left ${
+                className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer border-0 text-left ${
                   active
                     ? "bg-[#d8ef9a] text-[#123d2b] shadow-sm"
                     : "bg-transparent text-white/85 hover:bg-white/10 hover:text-white"
                 }`}
               >
-                <span className="flex items-center gap-2.5">
-                  <span className="text-base">{item.icon}</span>
+                <span className="flex items-center gap-2">
+                  <span className="text-sm">{item.icon}</span>
                   <span>{item.label}</span>
                 </span>
                 {item.badge === "Soon" && (
@@ -790,18 +790,18 @@ export default function AdminPanel() {
         </div>
 
         {/* Sidebar Footer */}
-        <div className="p-4 border-t border-white/10 space-y-2">
+        <div className="p-3 border-t border-white/10 space-y-1.5">
           <Link
             to="/"
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition"
+            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-[11px] font-bold transition"
           >
-            <span>🌐 View Live Storefront</span>
+            <span>🌐 Live Storefront</span>
             <span>↗</span>
           </Link>
           <button
             type="button"
             onClick={handleLogout}
-            className="w-full py-2.5 px-3 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-xs font-bold transition cursor-pointer border-0"
+            className="w-full py-2 px-3 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-200 text-[11px] font-bold transition cursor-pointer border-0"
           >
             Logout Admin
           </button>
@@ -811,33 +811,39 @@ export default function AdminPanel() {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
-        <header className="bg-white border-b border-[#e5e8df] sticky top-0 z-30 h-16 px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
+        <header className="bg-white/95 backdrop-blur-xs border-b border-[#e5e8df] sticky top-0 z-30 h-14 px-3 sm:px-5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="lg:hidden p-2 rounded-xl bg-[#f0f5e5] text-[#123d2b] text-lg font-bold border-0 cursor-pointer"
+              className="lg:hidden w-9 h-9 rounded-xl bg-[#f0f5e5] text-[#123d2b] text-base font-bold border-0 cursor-pointer grid place-items-center shrink-0"
               aria-label="Open sidebar"
             >
               ☰
             </button>
-            <div>
-              <h1 className="text-base sm:text-lg font-extrabold text-[#18251d] m-0">
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-base font-extrabold text-[#18251d] m-0 truncate">
                 {SIDEBAR_ITEMS.find((i) => i.id === activeNav)?.label ||
                   "Dashboard"}
               </h1>
-              <p className="text-[11px] text-[#667168] m-0 hidden sm:block">
-                Manage store inventory, quantities, pricing, images, and stock availability
+              <p className="text-[10.5px] text-[#667168] m-0 hidden sm:block truncate">
+                Manage store inventory, MRP &amp; selling prices, discounts, and stock availability
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              to="/"
+              className="hidden sm:inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#f0f5e5] hover:bg-[#e4f0c6] text-[#123d2b] text-[11px] font-extrabold transition"
+            >
+              Store ↗
+            </Link>
             {activeNav === "products" && (
               <button
                 type="button"
                 onClick={openAddModal}
-                className="px-4 py-2 rounded-full bg-[#123d2b] hover:bg-[#1d573b] text-white text-xs font-bold transition cursor-pointer border-0 shadow-sm"
+                className="px-3.5 py-1.5 rounded-full bg-[#123d2b] hover:bg-[#1d573b] text-white text-[11px] sm:text-xs font-extrabold transition cursor-pointer border-0 shadow-xs whitespace-nowrap"
               >
                 ＋ Add Product
               </button>
@@ -846,16 +852,16 @@ export default function AdminPanel() {
         </header>
 
         {/* Body */}
-        <main className="p-4 sm:p-6 flex-1">
+        <main className="p-2.5 sm:p-4 lg:p-5 flex-1 max-w-[1600px] w-full mx-auto">
           {activeNav !== "products" ? (
-            <div className="bg-white rounded-2xl border border-[#e5e8df] p-10 text-center max-w-xl mx-auto my-8">
-              <div className="w-14 h-14 rounded-2xl bg-[#e4f0c6] text-[#123d2b] text-2xl grid place-items-center mx-auto mb-4">
+            <div className="bg-white rounded-2xl border border-[#e5e8df] p-8 text-center max-w-xl mx-auto my-6">
+              <div className="w-12 h-12 rounded-2xl bg-[#e4f0c6] text-[#123d2b] text-xl grid place-items-center mx-auto mb-3">
                 {SIDEBAR_ITEMS.find((i) => i.id === activeNav)?.icon}
               </div>
               <span className="text-[10px] font-extrabold uppercase tracking-widest bg-[#f0f5e5] text-[#123d2b] px-3 py-1 rounded-full">
                 Ready for Future Integration
               </span>
-              <h2 className="text-xl font-extrabold text-[#18251d] mt-3 mb-2">
+              <h2 className="text-lg font-extrabold text-[#18251d] mt-3 mb-2">
                 {SIDEBAR_ITEMS.find((i) => i.id === activeNav)?.label}
               </h2>
               <p className="text-xs text-[#667168] leading-relaxed mb-5">
@@ -866,107 +872,110 @@ export default function AdminPanel() {
               <button
                 type="button"
                 onClick={() => setActiveNav("products")}
-                className="px-5 py-2.5 rounded-full bg-[#123d2b] text-white text-xs font-bold border-0 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-[#123d2b] text-white text-xs font-bold border-0 cursor-pointer"
               >
                 ← Back to Products Table
               </button>
             </div>
           ) : (
             <>
-              {/* Compact Stats Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-5">
+              {/* Compact 2x2 Mobile / 4-Col Desktop Stats Strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3 mb-3.5">
                 <div
                   onClick={() => setAvailabilityFilter("all")}
-                  className={`bg-white rounded-xl p-4 border cursor-pointer transition flex items-center justify-between ${
+                  className={`bg-white rounded-xl p-2.5 sm:p-3.5 border cursor-pointer transition flex items-center justify-between ${
                     availabilityFilter === "all"
-                      ? "border-[#123d2b] ring-1 ring-[#123d2b]"
+                      ? "border-[#123d2b] ring-1 ring-[#123d2b] bg-[#fcfdf9]"
                       : "border-[#e5e8df] hover:border-[#123d2b]/50"
                   }`}
                 >
-                  <div>
-                    <span className="text-[10px] font-bold text-[#667168] uppercase tracking-wider">
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] sm:text-[10px] font-extrabold text-[#667168] uppercase tracking-wider block truncate">
                       Total Products
                     </span>
-                    <p className="text-2xl font-extrabold text-[#123d2b] mt-0.5 mb-0">
+                    <p className="text-lg sm:text-xl font-extrabold text-[#123d2b] mt-0.5 mb-0 leading-tight">
                       {totalProducts}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#f0f5e5] text-[#123d2b] grid place-items-center text-base font-bold">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#f0f5e5] text-[#123d2b] grid place-items-center text-sm font-bold shrink-0">
                     📦
                   </div>
                 </div>
 
                 <div
                   onClick={() => setAvailabilityFilter("available")}
-                  className={`bg-white rounded-xl p-4 border cursor-pointer transition flex items-center justify-between ${
+                  className={`bg-white rounded-xl p-2.5 sm:p-3.5 border cursor-pointer transition flex items-center justify-between ${
                     availabilityFilter === "available"
-                      ? "border-[#123d2b] ring-1 ring-[#123d2b]"
+                      ? "border-[#123d2b] ring-1 ring-[#123d2b] bg-[#fcfdf9]"
                       : "border-[#e5e8df] hover:border-[#123d2b]/50"
                   }`}
                 >
-                  <div>
-                    <span className="text-[10px] font-bold text-[#667168] uppercase tracking-wider">
-                      Available (In Stock)
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] sm:text-[10px] font-extrabold text-[#667168] uppercase tracking-wider block truncate">
+                      In Stock
                     </span>
-                    <p className="text-2xl font-extrabold text-[#1d573b] mt-0.5 mb-0">
+                    <p className="text-lg sm:text-xl font-extrabold text-[#1d573b] mt-0.5 mb-0 leading-tight">
                       {availableCount}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-[#e4f0c6] text-[#123d2b] grid place-items-center text-base font-bold">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-[#e4f0c6] text-[#123d2b] grid place-items-center text-sm font-bold shrink-0">
                     ✓
                   </div>
                 </div>
 
                 <div
                   onClick={() => setAvailabilityFilter("low")}
-                  className={`bg-white rounded-xl p-4 border cursor-pointer transition flex items-center justify-between ${
+                  className={`bg-white rounded-xl p-2.5 sm:p-3.5 border cursor-pointer transition flex items-center justify-between ${
                     availabilityFilter === "low"
-                      ? "border-amber-500 ring-1 ring-amber-500"
+                      ? "border-amber-500 ring-1 ring-amber-500 bg-amber-50/20"
                       : "border-[#e5e8df] hover:border-amber-500/50"
                   }`}
                 >
-                  <div>
-                    <span className="text-[10px] font-bold text-[#667168] uppercase tracking-wider">
-                      Low Stock (≤ 5)
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] sm:text-[10px] font-extrabold text-[#667168] uppercase tracking-wider block truncate">
+                      Low Stock (≤5)
                     </span>
-                    <p className="text-2xl font-extrabold text-amber-600 mt-0.5 mb-0">
+                    <p className="text-lg sm:text-xl font-extrabold text-amber-600 mt-0.5 mb-0 leading-tight">
                       {lowStockCount}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 grid place-items-center text-base font-bold">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-amber-50 text-amber-600 grid place-items-center text-sm font-bold shrink-0">
                     ⚠
                   </div>
                 </div>
 
                 <div
                   onClick={() => setAvailabilityFilter("unavailable")}
-                  className={`bg-white rounded-xl p-4 border cursor-pointer transition flex items-center justify-between ${
+                  className={`bg-white rounded-xl p-2.5 sm:p-3.5 border cursor-pointer transition flex items-center justify-between ${
                     availabilityFilter === "unavailable"
-                      ? "border-[#b82025] ring-1 ring-[#b82025]"
+                      ? "border-[#b82025] ring-1 ring-[#b82025] bg-red-50/20"
                       : "border-[#e5e8df] hover:border-[#b82025]/50"
                   }`}
                 >
-                  <div>
-                    <span className="text-[10px] font-bold text-[#667168] uppercase tracking-wider">
-                      Unavailable / Out
+                  <div className="min-w-0">
+                    <span className="text-[9.5px] sm:text-[10px] font-extrabold text-[#667168] uppercase tracking-wider block truncate">
+                      Out of Stock
                     </span>
-                    <p className="text-2xl font-extrabold text-[#b82025] mt-0.5 mb-0">
+                    <p className="text-lg sm:text-xl font-extrabold text-[#b82025] mt-0.5 mb-0 leading-tight">
                       {unavailableCount}
                     </p>
                   </div>
-                  <div className="w-10 h-10 rounded-xl bg-red-50 text-[#b82025] grid place-items-center text-base font-bold">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-red-50 text-[#b82025] grid place-items-center text-sm font-bold shrink-0">
                     ✕
                   </div>
                 </div>
               </div>
 
               {/* Filter & Search Toolbar */}
-              <div className="bg-white rounded-t-2xl p-3.5 sm:px-5 border border-b-0 border-[#e5e8df] flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-1.5">
+              <div className="bg-white rounded-t-2xl p-2.5 sm:px-4 sm:py-3 border border-b-0 border-[#e5e8df] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+                <div
+                  className="flex items-center gap-1.5 overflow-x-auto pb-0.5 lg:pb-0"
+                  style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+                >
                   <button
                     type="button"
                     onClick={() => setFilterCategory("all")}
-                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold cursor-pointer border transition whitespace-nowrap shrink-0 ${
                       filterCategory === "all"
                         ? "bg-[#123d2b] text-white border-[#123d2b]"
                         : "bg-white text-[#657067] border-[#e5e8df] hover:border-[#123d2b]"
@@ -983,7 +992,7 @@ export default function AdminPanel() {
                         key={cat.id}
                         type="button"
                         onClick={() => setFilterCategory(cat.id)}
-                        className={`px-3 py-1.5 rounded-full text-[11px] font-bold cursor-pointer border transition ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold cursor-pointer border transition whitespace-nowrap shrink-0 ${
                           filterCategory === cat.id
                             ? "bg-[#123d2b] text-white border-[#123d2b]"
                             : "bg-white text-[#657067] border-[#e5e8df] hover:border-[#123d2b]"
@@ -996,11 +1005,11 @@ export default function AdminPanel() {
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <div className="flex items-center gap-2 border border-[#e5e8df] rounded-full px-3.5 py-1.5 bg-[#fcfdf9] flex-1 sm:w-64">
+                  <div className="flex items-center gap-2 border border-[#e5e8df] focus-within:border-[#123d2b] rounded-full px-3 py-1.5 bg-[#fcfdf9] flex-1 lg:w-64">
                     <span className="text-[#667168] text-xs">⌕</span>
                     <input
                       type="search"
-                      placeholder="Search by name, category, label..."
+                      placeholder="Search product, category..."
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       className="w-full text-xs bg-transparent border-0 outline-none"
@@ -1009,14 +1018,14 @@ export default function AdminPanel() {
                 </div>
               </div>
 
-              {/* Compact Data Table */}
+              {/* Products Container: Mobile Card List (< md) + Compact Desktop Table (>= md) */}
               <div className="bg-white rounded-b-2xl border border-[#e5e8df] overflow-hidden shadow-xs">
                 {loading ? (
                   <div className="p-10 text-center text-xs text-[#667168]">
                     Loading products from MySQL database...
                   </div>
                 ) : filteredProducts.length === 0 ? (
-                  <div className="p-10 text-center">
+                  <div className="p-8 text-center">
                     <p className="text-sm font-bold text-[#18251d] mb-1">
                       No matching products found
                     </p>
@@ -1033,374 +1042,661 @@ export default function AdminPanel() {
                     </button>
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left">
-                      <thead>
-                        <tr className="bg-[#f8f7ef] border-b border-[#e5e8df] text-[10px] font-extrabold uppercase tracking-wider text-[#667168]">
-                          <th className="py-3 px-4 w-10">#</th>
-                          <th className="py-3 px-4">Image</th>
-                          <th className="py-3 px-4">Product Details</th>
-                          <th className="py-3 px-4">Category</th>
-                          <th className="py-3 px-4">Weights &amp; Prices (ON / OFF)</th>
-                          <th className="py-3 px-4">Discount %</th>
-                          <th className="py-3 px-4">Stock Quantity</th>
-                          <th className="py-3 px-4">Availability</th>
-                          <th className="py-3 px-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#e5e8df] text-xs">
-                        {paginatedProducts.map((product, idx) => {
-                          const stockQty = Number(product.stock_quantity ?? 50);
-                          const isAvailable =
-                            product.is_available !== false &&
-                            product.is_available !== 0 &&
-                            stockQty > 0;
-                          const isLowStock = stockQty > 0 && stockQty <= 5;
-                          const hasCustomImage =
-                            Boolean(product.image) &&
-                            product.image !== "/assets/navale-banner.png" &&
-                            product.image !== "assets/navale-banner.png";
+                  <>
+                    {/* MOBILE & SMALL TABLET COMPACT CARDS (< md) */}
+                    <div className="md:hidden divide-y divide-[#e5e8df]">
+                      {paginatedProducts.map((product, idx) => {
+                        const stockQty = Number(product.stock_quantity ?? 50);
+                        const isAvailable =
+                          product.is_available !== false &&
+                          product.is_available !== 0 &&
+                          stockQty > 0;
+                        const isLowStock = stockQty > 0 && stockQty <= 5;
+                        const hasCustomImage =
+                          Boolean(product.image) &&
+                          product.image !== "/assets/navale-banner.png" &&
+                          product.image !== "assets/navale-banner.png";
+                        const variantsList = buildProductVariants(product);
+                        const activeVariants = variantsList.filter(
+                          (v) => v.enabled
+                        );
+                        const listForDiscount =
+                          activeVariants.length > 0
+                            ? activeVariants
+                            : variantsList;
+                        const maxDiscount = Math.max(
+                          0,
+                          ...listForDiscount.map((v) =>
+                            calcDiscountPercent(v.actual_price, v.price)
+                          )
+                        );
 
-                          return (
-                            <tr
-                              key={product.id}
-                              className="hover:bg-[#fcfdf9] transition"
-                            >
-                              {/* Row Index */}
-                              <td className="py-2.5 px-4 font-bold text-[#667168]">
-                                {startIndex + idx + 1}
-                              </td>
+                        return (
+                          <div
+                            key={product.id}
+                            className="p-3 space-y-2.5 bg-white hover:bg-[#fcfdf9]"
+                          >
+                            {/* Top Row: Thumbnail + Title + Category + Availability Switch */}
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-start gap-2.5 min-w-0">
+                                <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#f1f4e8] border border-[#e5e8df] shrink-0">
+                                  <img
+                                    src={resolveImageUrl(product.image)}
+                                    alt={product.name}
+                                    className={`w-full h-full object-cover ${
+                                      !isAvailable ? "grayscale opacity-60" : ""
+                                    }`}
+                                    onError={(e) => {
+                                      e.currentTarget.onerror = null;
+                                      e.currentTarget.src =
+                                        "/assets/navale-banner.png";
+                                    }}
+                                  />
+                                  <span className="absolute top-0.5 left-0.5 px-1 py-0.2 rounded bg-black/60 text-white text-[8px] font-bold">
+                                    #{startIndex + idx + 1}
+                                  </span>
+                                </div>
 
-                              {/* Compact Image Cell with Change / Delete Image */}
-                              <td className="py-2.5 px-4">
-                                <div className="flex items-center gap-2">
-                                  <div className="w-11 h-11 rounded-xl overflow-hidden bg-[#f1f4e8] border border-[#e5e8df] shrink-0">
-                                    <img
-                                      src={resolveImageUrl(product.image)}
-                                      alt={product.name}
-                                      className={`w-full h-full object-cover ${
-                                        !isAvailable
-                                          ? "grayscale opacity-60"
-                                          : ""
-                                      }`}
-                                      onError={(e) => {
-                                        e.currentTarget.onerror = null;
-                                        e.currentTarget.src =
-                                          "/assets/navale-banner.png";
-                                      }}
-                                    />
-                                  </div>
-                                  <div className="flex flex-col gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => openEditModal(product)}
-                                      className="px-2 py-0.5 rounded bg-[#edf4df] hover:bg-[#123d2b] text-[#123d2b] hover:text-white text-[10px] font-bold transition cursor-pointer border-0"
-                                      title="Add or Replace Image"
-                                    >
-                                      {hasCustomImage ? "Edit Img" : "+ Img"}
-                                    </button>
-                                    {hasCustomImage && (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleDeleteProductImage(product)
-                                        }
-                                        className="px-2 py-0.5 rounded bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-[10px] font-bold transition cursor-pointer border-0"
-                                        title="Delete Product Image"
-                                      >
-                                        Del Img
-                                      </button>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-extrabold text-[#18251d] text-xs leading-tight truncate">
+                                      {product.name}
+                                    </span>
+                                    {maxDiscount > 0 ? (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[9px] font-extrabold">
+                                        {maxDiscount}% OFF
+                                      </span>
+                                    ) : (
+                                      <span className="px-1.5 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] text-[9px] font-bold">
+                                        0% OFF
+                                      </span>
                                     )}
                                   </div>
+
+                                  <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                                    <span className="px-2 py-0.5 rounded-full bg-[#f0f5e5] text-[#123d2b] text-[9.5px] font-extrabold">
+                                      {CATEGORIES.find(
+                                        (c) => c.id === product.category
+                                      )?.label || product.category}
+                                    </span>
+                                    <span className="px-1.5 py-0.5 rounded-full border border-[#e5e8df] bg-[#f8f7ef] text-[#667168] text-[9px] font-bold">
+                                      {product.label || "Fresh pick"}
+                                    </span>
+                                  </div>
                                 </div>
-                              </td>
+                              </div>
 
-                              {/* Product Name, Label & Description */}
-                              <td className="py-2.5 px-4 max-w-xs">
-                                <div className="flex items-center gap-1.5">
-                                  <span className="font-extrabold text-[#18251d] text-sm leading-snug">
-                                    {product.name}
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded-full border border-[#e5e8df] bg-[#f8f7ef] text-[#667168] text-[9px] font-bold">
-                                    {product.label || "Fresh pick"}
-                                  </span>
-                                </div>
-                                <div className="text-[11px] text-[#667168] truncate max-w-[230px]">
-                                  {product.description || product.desc || "—"}
-                                </div>
-                              </td>
-
-                              {/* Category */}
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <span className="px-2.5 py-1 rounded-full bg-[#f0f5e5] text-[#123d2b] text-[11px] font-extrabold">
-                                  {CATEGORIES.find(
-                                    (c) => c.id === product.category
-                                  )?.label || product.category}
-                                </span>
-                              </td>
-
-                              {/* Weights & Prices with 1-Click ON/OFF Toggles */}
-                              <td className="py-2.5 px-4">
-                                <div className="flex flex-wrap gap-1.5 min-w-[210px] max-w-[320px]">
-                                  {buildProductVariants(product).map((v) => {
-                                    const hasDiscount =
-                                      Number(v.actual_price) > Number(v.price) &&
-                                      Number(v.price) > 0;
-                                    return (
-                                      <button
-                                        key={v.unit}
-                                        type="button"
-                                        onClick={() =>
-                                          handleToggleVariantInTable(
-                                            product,
-                                            v.unit
-                                          )
-                                        }
-                                        title={`Click to turn ${v.unit} ${
-                                          v.enabled ? "OFF (Hide)" : "ON (Show)"
-                                        }`}
-                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                                          v.enabled
-                                            ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
-                                            : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-70"
-                                        }`}
-                                      >
-                                        <span
-                                          className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase ${
-                                            v.enabled
-                                              ? "bg-[#123d2b] text-white"
-                                              : "bg-gray-300 text-gray-700"
-                                          }`}
-                                        >
-                                          {v.enabled ? "ON" : "OFF"}
-                                        </span>
-                                        <span>{v.unit}</span>
-                                        {hasDiscount && (
-                                          <span className="line-through text-[10px] opacity-65 font-semibold">
-                                            {money(v.actual_price)}
-                                          </span>
-                                        )}
-                                        <span className="font-extrabold">
-                                          {money(v.price)}
-                                        </span>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </td>
-
-                              {/* Calculated Discount % Column */}
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <div className="flex flex-col gap-1 items-start">
-                                  {(() => {
-                                    const allVariants = buildProductVariants(product);
-                                    const activeVariants = allVariants.filter(
-                                      (v) => v.enabled
-                                    );
-                                    const listToShow =
-                                      activeVariants.length > 0
-                                        ? activeVariants
-                                        : allVariants;
-                                    const discounted = listToShow.filter(
-                                      (v) =>
-                                        calcDiscountPercent(
-                                          v.actual_price,
-                                          v.price
-                                        ) > 0
-                                    );
-
-                                    if (discounted.length === 0) {
-                                      return (
-                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] border border-[#dfe5da] text-[10px] font-bold">
-                                          0% OFF
-                                        </span>
-                                      );
-                                    }
-
-                                    // Check if all discounted variants share the same %
-                                    const uniquePercents = Array.from(
-                                      new Set(
-                                        discounted.map((v) =>
-                                          calcDiscountPercent(
-                                            v.actual_price,
-                                            v.price
-                                          )
-                                        )
-                                      )
-                                    );
-
-                                    if (uniquePercents.length === 1) {
-                                      const pct = uniquePercents[0];
-                                      return (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[11px] font-extrabold">
-                                          🏷️ {pct}% OFF
-                                        </span>
-                                      );
-                                    }
-
-                                    return discounted.map((v) => {
-                                      const pct = calcDiscountPercent(
-                                        v.actual_price,
-                                        v.price
-                                      );
-                                      return (
-                                        <span
-                                          key={v.unit}
-                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[10px] font-extrabold"
-                                        >
-                                          {v.unit}: {pct}% OFF
-                                        </span>
-                                      );
-                                    });
-                                  })()}
-                                </div>
-                              </td>
-
-                              {/* Stock Quantity Stepper + Direct Input + Badge */}
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpdateStockQuantity(
-                                        product,
-                                        stockQty - 1
-                                      )
-                                    }
-                                    disabled={stockQty <= 0}
-                                    className="w-6 h-6 rounded-lg border border-[#e5e8df] bg-white hover:bg-[#f0f5e5] text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                    title="Decrease quantity by 1"
-                                  >
-                                    −
-                                  </button>
-                                  <input
-                                    type="text"
-                                    inputMode="numeric"
-                                    value={
-                                      product.stock_quantity === ""
-                                        ? ""
-                                        : stockQty
-                                    }
-                                    onChange={(e) => {
-                                      const raw = e.target.value.replace(
-                                        /[^0-9]/g,
-                                        ""
-                                      );
-                                      setProducts((prev) =>
-                                        prev.map((p) =>
-                                          p.id === product.id
-                                            ? {
-                                                ...p,
-                                                stock_quantity:
-                                                  raw === ""
-                                                    ? ""
-                                                    : Number(raw),
-                                              }
-                                            : p
-                                        )
-                                      );
-                                    }}
-                                    onBlur={(e) =>
-                                      handleUpdateStockQuantity(
-                                        product,
-                                        e.target.value
-                                      )
-                                    }
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.currentTarget.blur();
-                                      }
-                                    }}
-                                    className={`w-14 text-center py-0.5 px-1.5 rounded-lg font-extrabold text-xs border border-[#e5e8df] focus:outline-none focus:border-[#123d2b] ${
-                                      stockQty <= 0
-                                        ? "bg-red-50 text-[#b82025]"
-                                        : isLowStock
-                                        ? "bg-amber-50 text-amber-700"
-                                        : "bg-[#f0f5e5] text-[#123d2b]"
+                              {/* Right: Compact Availability Switch */}
+                              <div className="flex flex-col items-end gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  role="switch"
+                                  aria-checked={isAvailable}
+                                  onClick={() =>
+                                    handleToggleAvailability(product)
+                                  }
+                                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition cursor-pointer border-0 ${
+                                    isAvailable ? "bg-[#123d2b]" : "bg-gray-300"
+                                  }`}
+                                >
+                                  <span
+                                    className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
+                                      isAvailable
+                                        ? "translate-x-4"
+                                        : "translate-x-1"
                                     }`}
                                   />
+                                </button>
+                                <span
+                                  className={`text-[9.5px] font-extrabold ${
+                                    isAvailable
+                                      ? "text-[#1d573b]"
+                                      : "text-[#b82025]"
+                                  }`}
+                                >
+                                  {isAvailable ? "In Stock" : "Out"}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Middle Row: 1-Click Weight & Price Pills */}
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {variantsList.map((v) => {
+                                const hasDiscount =
+                                  Number(v.actual_price) > Number(v.price) &&
+                                  Number(v.price) > 0;
+                                const vPct = calcDiscountPercent(
+                                  v.actual_price,
+                                  v.price
+                                );
+                                return (
                                   <button
+                                    key={v.unit}
                                     type="button"
                                     onClick={() =>
-                                      handleUpdateStockQuantity(
+                                      handleToggleVariantInTable(
                                         product,
-                                        stockQty + 1
+                                        v.unit
                                       )
                                     }
-                                    className="w-6 h-6 rounded-lg border border-[#e5e8df] bg-white hover:bg-[#f0f5e5] text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer"
-                                    title="Increase quantity by 1"
-                                  >
-                                    ＋
-                                  </button>
-                                  {isLowStock && (
-                                    <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
-                                      Low
-                                    </span>
-                                  )}
-                                </div>
-                              </td>
-
-                              {/* Availability Toggle */}
-                              <td className="py-2.5 px-4 whitespace-nowrap">
-                                <div className="flex items-center gap-2.5">
-                                  <button
-                                    type="button"
-                                    role="switch"
-                                    aria-checked={isAvailable}
-                                    onClick={() =>
-                                      handleToggleAvailability(product)
-                                    }
-                                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition cursor-pointer border-0 shrink-0 ${
-                                      isAvailable
-                                        ? "bg-[#123d2b]"
-                                        : "bg-gray-300"
+                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                                      v.enabled
+                                        ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
+                                        : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-70"
                                     }`}
                                   >
                                     <span
-                                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
-                                        isAvailable
-                                          ? "translate-x-4"
-                                          : "translate-x-1"
+                                      className={`px-1 py-0.2 rounded text-[8.5px] font-extrabold uppercase ${
+                                        v.enabled
+                                          ? "bg-[#123d2b] text-white"
+                                          : "bg-gray-300 text-gray-700"
+                                      }`}
+                                    >
+                                      {v.enabled ? "ON" : "OFF"}
+                                    </span>
+                                    <span>{v.unit}:</span>
+                                    {hasDiscount && (
+                                      <span className="line-through text-[9.5px] opacity-65">
+                                        {money(v.actual_price)}
+                                      </span>
+                                    )}
+                                    <span className="font-extrabold">
+                                      {money(v.price)}
+                                    </span>
+                                    {vPct > 0 && (
+                                      <span className="text-[8.5px] font-extrabold text-[#b82025]">
+                                        (-{vPct}%)
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {/* Bottom Row: Stock Stepper + Edit / Delete Actions */}
+                            <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#f0f2ec]">
+                              <div className="flex items-center gap-1">
+                                <span className="text-[10px] font-bold text-[#667168] mr-0.5">
+                                  Qty:
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateStockQuantity(
+                                      product,
+                                      stockQty - 1
+                                    )
+                                  }
+                                  disabled={stockQty <= 0}
+                                  className="w-6 h-6 rounded-md border border-[#e5e8df] bg-white text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer disabled:opacity-40"
+                                >
+                                  −
+                                </button>
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  value={
+                                    product.stock_quantity === ""
+                                      ? ""
+                                      : stockQty
+                                  }
+                                  onChange={(e) => {
+                                    const raw = e.target.value.replace(
+                                      /[^0-9]/g,
+                                      ""
+                                    );
+                                    setProducts((prev) =>
+                                      prev.map((p) =>
+                                        p.id === product.id
+                                          ? {
+                                              ...p,
+                                              stock_quantity:
+                                                raw === "" ? "" : Number(raw),
+                                            }
+                                          : p
+                                      )
+                                    );
+                                  }}
+                                  onBlur={(e) =>
+                                    handleUpdateStockQuantity(
+                                      product,
+                                      e.target.value
+                                    )
+                                  }
+                                  className={`w-11 text-center py-0.5 px-1 rounded-md font-extrabold text-[11px] border border-[#e5e8df] ${
+                                    stockQty <= 0
+                                      ? "bg-red-50 text-[#b82025]"
+                                      : isLowStock
+                                      ? "bg-amber-50 text-amber-700"
+                                      : "bg-[#f0f5e5] text-[#123d2b]"
+                                  }`}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateStockQuantity(
+                                      product,
+                                      stockQty + 1
+                                    )
+                                  }
+                                  className="w-6 h-6 rounded-md border border-[#e5e8df] bg-white text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer"
+                                >
+                                  ＋
+                                </button>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                {hasCustomImage && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteProductImage(product)
+                                    }
+                                    className="px-2 py-1 rounded-lg bg-red-50 text-[#b82025] text-[10px] font-bold border-0 cursor-pointer"
+                                  >
+                                    Del Img
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(product)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#edf4df] hover:bg-[#123d2b] text-[#123d2b] hover:text-white text-[10.5px] font-extrabold transition cursor-pointer border-0"
+                                >
+                                  ✎ Edit
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteProduct(product)}
+                                  className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-[10.5px] font-extrabold transition cursor-pointer border-0"
+                                >
+                                  🗑
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* DESKTOP COMPACT TABLE (>= md) */}
+                    <div className="hidden md:block overflow-x-auto">
+                      <table className="w-full border-collapse text-left">
+                        <thead>
+                          <tr className="bg-[#f8f7ef] border-b border-[#e5e8df] text-[10px] font-extrabold uppercase tracking-wider text-[#667168]">
+                            <th className="py-2.5 px-2.5 w-8 text-center">#</th>
+                            <th className="py-2.5 px-2.5">Product</th>
+                            <th className="py-2.5 px-2.5">Category</th>
+                            <th className="py-2.5 px-2.5">
+                              Weights &amp; Prices (MRP / Selling)
+                            </th>
+                            <th className="py-2.5 px-2.5">Discount %</th>
+                            <th className="py-2.5 px-2.5">Stock Qty</th>
+                            <th className="py-2.5 px-2.5">Status</th>
+                            <th className="py-2.5 px-3 text-right">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#e5e8df] text-xs">
+                          {paginatedProducts.map((product, idx) => {
+                            const stockQty = Number(
+                              product.stock_quantity ?? 50
+                            );
+                            const isAvailable =
+                              product.is_available !== false &&
+                              product.is_available !== 0 &&
+                              stockQty > 0;
+                            const isLowStock = stockQty > 0 && stockQty <= 5;
+                            const hasCustomImage =
+                              Boolean(product.image) &&
+                              product.image !== "/assets/navale-banner.png" &&
+                              product.image !== "assets/navale-banner.png";
+
+                            return (
+                              <tr
+                                key={product.id}
+                                className="hover:bg-[#fcfdf9] transition"
+                              >
+                                {/* Row Index */}
+                                <td className="py-2 px-2.5 font-bold text-[#667168] text-center text-[11px]">
+                                  {startIndex + idx + 1}
+                                </td>
+
+                                {/* Merged Compact Image + Product Details Cell */}
+                                <td className="py-2 px-2.5 max-w-[240px]">
+                                  <div className="flex items-center gap-2.5">
+                                    <div className="relative group w-10 h-10 rounded-xl overflow-hidden bg-[#f1f4e8] border border-[#e5e8df] shrink-0">
+                                      <img
+                                        src={resolveImageUrl(product.image)}
+                                        alt={product.name}
+                                        className={`w-full h-full object-cover ${
+                                          !isAvailable
+                                            ? "grayscale opacity-60"
+                                            : ""
+                                        }`}
+                                        onError={(e) => {
+                                          e.currentTarget.onerror = null;
+                                          e.currentTarget.src =
+                                            "/assets/navale-banner.png";
+                                        }}
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditModal(product)}
+                                        title="Change Image"
+                                        className="absolute inset-0 bg-black/55 opacity-0 group-hover:opacity-100 text-white text-[9px] font-extrabold grid place-items-center transition cursor-pointer border-0"
+                                      >
+                                        {hasCustomImage ? "Edit" : "+Img"}
+                                      </button>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="font-extrabold text-[#18251d] text-xs leading-snug truncate">
+                                          {product.name}
+                                        </span>
+                                        <span className="px-1.5 py-0.2 rounded-full border border-[#e5e8df] bg-[#f8f7ef] text-[#667168] text-[8.5px] font-bold">
+                                          {product.label || "Fresh pick"}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-1.5 mt-0.5">
+                                        <span className="text-[10.5px] text-[#667168] truncate max-w-[160px]">
+                                          {product.description ||
+                                            product.desc ||
+                                            "—"}
+                                        </span>
+                                        {hasCustomImage && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleDeleteProductImage(product)
+                                            }
+                                            className="px-1.5 py-0.2 rounded bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-[8.5px] font-bold transition cursor-pointer border-0 shrink-0"
+                                            title="Remove Custom Image"
+                                          >
+                                            ×Img
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+
+                                {/* Category */}
+                                <td className="py-2 px-2.5 whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-full bg-[#f0f5e5] text-[#123d2b] text-[10.5px] font-extrabold">
+                                    {CATEGORIES.find(
+                                      (c) => c.id === product.category
+                                    )?.label || product.category}
+                                  </span>
+                                </td>
+
+                                {/* Weights & Prices with 1-Click ON/OFF Toggles */}
+                                <td className="py-2 px-2.5">
+                                  <div className="flex flex-wrap gap-1 min-w-[190px] max-w-[290px]">
+                                    {buildProductVariants(product).map((v) => {
+                                      const hasDiscount =
+                                        Number(v.actual_price) >
+                                          Number(v.price) &&
+                                        Number(v.price) > 0;
+                                      return (
+                                        <button
+                                          key={v.unit}
+                                          type="button"
+                                          onClick={() =>
+                                            handleToggleVariantInTable(
+                                              product,
+                                              v.unit
+                                            )
+                                          }
+                                          title={`Click to turn ${v.unit} ${
+                                            v.enabled
+                                              ? "OFF (Hide)"
+                                              : "ON (Show)"
+                                          }`}
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10.5px] font-bold border transition cursor-pointer ${
+                                            v.enabled
+                                              ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
+                                              : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-65"
+                                          }`}
+                                        >
+                                          <span
+                                            className={`px-1 py-0.1 rounded text-[8px] font-extrabold uppercase ${
+                                              v.enabled
+                                                ? "bg-[#123d2b] text-white"
+                                                : "bg-gray-300 text-gray-700"
+                                            }`}
+                                          >
+                                            {v.enabled ? "ON" : "OFF"}
+                                          </span>
+                                          <span>{v.unit}</span>
+                                          {hasDiscount && (
+                                            <span className="line-through text-[9.5px] opacity-65 font-semibold">
+                                              {money(v.actual_price)}
+                                            </span>
+                                          )}
+                                          <span className="font-extrabold">
+                                            {money(v.price)}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </td>
+
+                                {/* Calculated Discount % Column */}
+                                <td className="py-2 px-2.5 whitespace-nowrap">
+                                  <div className="flex flex-col gap-0.5 items-start">
+                                    {(() => {
+                                      const allVariants =
+                                        buildProductVariants(product);
+                                      const activeVariants = allVariants.filter(
+                                        (v) => v.enabled
+                                      );
+                                      const listToShow =
+                                        activeVariants.length > 0
+                                          ? activeVariants
+                                          : allVariants;
+                                      const discounted = listToShow.filter(
+                                        (v) =>
+                                          calcDiscountPercent(
+                                            v.actual_price,
+                                            v.price
+                                          ) > 0
+                                      );
+
+                                      if (discounted.length === 0) {
+                                        return (
+                                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] border border-[#dfe5da] text-[9.5px] font-bold">
+                                            0% OFF
+                                          </span>
+                                        );
+                                      }
+
+                                      const uniquePercents = Array.from(
+                                        new Set(
+                                          discounted.map((v) =>
+                                            calcDiscountPercent(
+                                              v.actual_price,
+                                              v.price
+                                            )
+                                          )
+                                        )
+                                      );
+
+                                      if (uniquePercents.length === 1) {
+                                        const pct = uniquePercents[0];
+                                        return (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[10px] font-extrabold">
+                                            🏷️ {pct}% OFF
+                                          </span>
+                                        );
+                                      }
+
+                                      return discounted.map((v) => {
+                                        const pct = calcDiscountPercent(
+                                          v.actual_price,
+                                          v.price
+                                        );
+                                        return (
+                                          <span
+                                            key={v.unit}
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[9.5px] font-extrabold"
+                                          >
+                                            {v.unit}: {pct}% OFF
+                                          </span>
+                                        );
+                                      });
+                                    })()}
+                                  </div>
+                                </td>
+
+                                {/* Stock Quantity Stepper + Direct Input */}
+                                <td className="py-2 px-2.5 whitespace-nowrap">
+                                  <div className="flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleUpdateStockQuantity(
+                                          product,
+                                          stockQty - 1
+                                        )
+                                      }
+                                      disabled={stockQty <= 0}
+                                      className="w-5 h-5 rounded-md border border-[#e5e8df] bg-white hover:bg-[#f0f5e5] text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                      title="Decrease quantity by 1"
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={
+                                        product.stock_quantity === ""
+                                          ? ""
+                                          : stockQty
+                                      }
+                                      onChange={(e) => {
+                                        const raw = e.target.value.replace(
+                                          /[^0-9]/g,
+                                          ""
+                                        );
+                                        setProducts((prev) =>
+                                          prev.map((p) =>
+                                            p.id === product.id
+                                              ? {
+                                                  ...p,
+                                                  stock_quantity:
+                                                    raw === ""
+                                                      ? ""
+                                                      : Number(raw),
+                                                }
+                                              : p
+                                          )
+                                        );
+                                      }}
+                                      onBlur={(e) =>
+                                        handleUpdateStockQuantity(
+                                          product,
+                                          e.target.value
+                                        )
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      className={`w-11 text-center py-0.5 px-1 rounded-md font-extrabold text-[11px] border border-[#e5e8df] focus:outline-none focus:border-[#123d2b] ${
+                                        stockQty <= 0
+                                          ? "bg-red-50 text-[#b82025]"
+                                          : isLowStock
+                                          ? "bg-amber-50 text-amber-700"
+                                          : "bg-[#f0f5e5] text-[#123d2b]"
                                       }`}
                                     />
-                                  </button>
-                                  <span
-                                    className={`text-[11px] font-extrabold ${
-                                      isAvailable
-                                        ? "text-[#1d573b]"
-                                        : "text-[#b82025]"
-                                    }`}
-                                  >
-                                    {isAvailable ? "Available" : "Unavailable"}
-                                  </span>
-                                </div>
-                              </td>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleUpdateStockQuantity(
+                                          product,
+                                          stockQty + 1
+                                        )
+                                      }
+                                      className="w-5 h-5 rounded-md border border-[#e5e8df] bg-white hover:bg-[#f0f5e5] text-[#123d2b] font-extrabold text-xs grid place-items-center cursor-pointer"
+                                      title="Increase quantity by 1"
+                                    >
+                                      ＋
+                                    </button>
+                                    {isLowStock && (
+                                      <span className="text-[8.5px] font-extrabold uppercase px-1 py-0.2 rounded bg-amber-100 text-amber-800">
+                                        Low
+                                      </span>
+                                    )}
+                                  </div>
+                                </td>
 
-                              {/* Actions */}
-                              <td className="py-2.5 px-4 whitespace-nowrap text-right">
-                                <div className="inline-flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditModal(product)}
-                                    className="px-3 py-1.5 rounded-lg bg-[#edf4df] hover:bg-[#123d2b] text-[#123d2b] hover:text-white text-[11px] font-extrabold transition cursor-pointer border-0"
-                                  >
-                                    ✎ Edit
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteProduct(product)}
-                                    className="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-[11px] font-extrabold transition cursor-pointer border-0"
-                                  >
-                                    🗑 Delete
-                                  </button>
-                                </div>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                                {/* Availability Toggle */}
+                                <td className="py-2 px-2.5 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      role="switch"
+                                      aria-checked={isAvailable}
+                                      onClick={() =>
+                                        handleToggleAvailability(product)
+                                      }
+                                      className={`relative inline-flex h-4.5 w-8 items-center rounded-full transition cursor-pointer border-0 shrink-0 ${
+                                        isAvailable
+                                          ? "bg-[#123d2b]"
+                                          : "bg-gray-300"
+                                      }`}
+                                    >
+                                      <span
+                                        className={`inline-block h-3 w-3 transform rounded-full bg-white transition ${
+                                          isAvailable
+                                            ? "translate-x-4"
+                                            : "translate-x-1"
+                                        }`}
+                                      />
+                                    </button>
+                                    <span
+                                      className={`text-[10.5px] font-extrabold ${
+                                        isAvailable
+                                          ? "text-[#1d573b]"
+                                          : "text-[#b82025]"
+                                      }`}
+                                    >
+                                      {isAvailable ? "In Stock" : "Out"}
+                                    </span>
+                                  </div>
+                                </td>
+
+                                {/* Actions */}
+                                <td className="py-2 px-3 whitespace-nowrap text-right">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditModal(product)}
+                                      className="px-2.5 py-1 rounded-lg bg-[#edf4df] hover:bg-[#123d2b] text-[#123d2b] hover:text-white text-[10.5px] font-extrabold transition cursor-pointer border-0"
+                                    >
+                                      ✎ Edit
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleDeleteProduct(product)
+                                      }
+                                      className="px-2 py-1 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-[10.5px] font-extrabold transition cursor-pointer border-0"
+                                      title="Delete Product"
+                                    >
+                                      🗑
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
                 )}
 
                 {/* Table Footer Summary & Pagination */}
@@ -1485,27 +1781,27 @@ export default function AdminPanel() {
 
       {/* Add / Edit Product Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#091b10]/70 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-6 sm:p-8 shadow-2xl relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#091b10]/70 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative">
             <button
               type="button"
               onClick={() => setIsModalOpen(false)}
-              className="absolute top-5 right-5 w-9 h-9 rounded-full bg-[#f0f3eb] text-[#123d2b] text-xl font-bold grid place-items-center cursor-pointer border-0"
+              className="absolute top-3.5 right-3.5 sm:top-5 sm:right-5 w-8 h-8 rounded-full bg-[#f0f3eb] text-[#123d2b] text-lg font-bold grid place-items-center cursor-pointer border-0"
             >
               ×
             </button>
 
-            <span className="text-[10px] uppercase tracking-widest font-extrabold text-[#1d573b]">
+            <span className="text-[9.5px] uppercase tracking-widest font-extrabold text-[#1d573b]">
               {editingProduct ? "Update Product" : "New Store Item"}
             </span>
-            <h2 className="text-2xl font-extrabold text-[#18251d] mt-1 mb-5">
+            <h2 className="text-lg sm:text-xl font-extrabold text-[#18251d] mt-0.5 mb-4 pr-8">
               {editingProduct ? `Edit ${editingProduct.name}` : "Add New Product"}
             </h2>
 
-            <form onSubmit={handleSubmitForm} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <form onSubmit={handleSubmitForm} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-extrabold mb-1.5">
+                  <label className="block text-[11px] font-extrabold mb-1">
                     Product Name *
                   </label>
                   <input
@@ -1516,12 +1812,12 @@ export default function AdminPanel() {
                     onChange={(e) =>
                       setFormData({ ...formData, name: e.target.value })
                     }
-                    className="w-full px-3 py-2.5 text-xs border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
+                    className="w-full px-3 py-2 text-xs border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold mb-1.5">
+                  <label className="block text-[11px] font-extrabold mb-1">
                     Category *
                   </label>
                   <select
@@ -1529,7 +1825,7 @@ export default function AdminPanel() {
                     onChange={(e) =>
                       setFormData({ ...formData, category: e.target.value })
                     }
-                    className="w-full px-3 py-2.5 text-xs border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
+                    className="w-full px-3 py-2 text-xs border border-[#dfe5da] rounded-xl bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
                   >
                     {CATEGORIES.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -1541,13 +1837,13 @@ export default function AdminPanel() {
               </div>
 
               {/* Weights / Units & Prices with ON / OFF Toggles */}
-              <div className="p-4 rounded-2xl bg-[#f8f7ef] border border-[#e5e8df] space-y-3">
+              <div className="p-3 sm:p-3.5 rounded-2xl bg-[#f8f7ef] border border-[#e5e8df] space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <label className="block text-xs font-extrabold text-[#18251d]">
+                    <label className="block text-[11px] font-extrabold text-[#18251d]">
                       Weights / Units, Actual Price (MRP) &amp; Selling Price *
                     </label>
-                    <span className="text-[11px] text-[#667168]">
+                    <span className="text-[10.5px] text-[#667168]">
                       Enter <strong>Actual Price</strong> &amp;{" "}
                       <strong>Selling Price</strong> to auto-calculate{" "}
                       <strong>Discount %</strong>
@@ -1607,15 +1903,6 @@ export default function AdminPanel() {
                   </button>
                 </div>
 
-                {/* Column labels for Variant Rows */}
-                <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-[#667168]">
-                  <div className="col-span-2">Status</div>
-                  <div className="col-span-3">Weight / Unit</div>
-                  <div className="col-span-3">Actual Price (MRP)</div>
-                  <div className="col-span-3">Selling Price *</div>
-                  <div className="col-span-1 text-right">Discount</div>
-                </div>
-
                 {/* Variant Rows */}
                 <div className="space-y-2">
                   {(formData.variants || []).map((variant, idx) => {
@@ -1626,136 +1913,171 @@ export default function AdminPanel() {
                     return (
                       <div
                         key={idx}
-                        className={`flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition ${
+                        className={`p-2 rounded-xl border transition space-y-2 sm:space-y-0 sm:flex sm:items-center sm:gap-2 ${
                           variant.enabled
                             ? "bg-white border-[#8ebd35]"
                             : "bg-[#f1f2ee] border-[#dfe5da] opacity-75"
                         }`}
                       >
-                        {/* ON / OFF Toggle Button */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setFormData((prev) => ({
-                              ...prev,
-                              variants: prev.variants.map((item, i) =>
-                                i === idx
-                                  ? { ...item, enabled: !item.enabled }
-                                  : item
-                              ),
-                            }));
-                          }}
-                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 shrink-0 transition ${
-                            variant.enabled
-                              ? "bg-[#123d2b] text-white"
-                              : "bg-gray-300 text-gray-700"
-                          }`}
-                        >
-                          {variant.enabled ? "● ON" : "○ OFF"}
-                        </button>
+                        {/* Top line on mobile / Left group on desktop: Toggle + Unit + Discount (mobile) + Remove (mobile) */}
+                        <div className="flex items-center justify-between gap-2 sm:shrink-0">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  variants: prev.variants.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, enabled: !item.enabled }
+                                      : item
+                                  ),
+                                }));
+                              }}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer border-0 shrink-0 transition ${
+                                variant.enabled
+                                  ? "bg-[#123d2b] text-white"
+                                  : "bg-gray-300 text-gray-700"
+                              }`}
+                            >
+                              {variant.enabled ? "● ON" : "○ OFF"}
+                            </button>
 
-                        {/* Unit Name Input */}
-                        <input
-                          type="text"
-                          placeholder="e.g. 250 gm"
-                          value={variant.unit}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setFormData((prev) => ({
-                              ...prev,
-                              variants: prev.variants.map((item, i) =>
-                                i === idx ? { ...item, unit: val } : item
-                              ),
-                            }));
-                          }}
-                          className="w-24 sm:w-28 px-2.5 py-1.5 text-xs font-bold text-[#18251d] border border-[#dfe5da] rounded-lg bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
-                        />
+                            <input
+                              type="text"
+                              placeholder="e.g. 250 gm"
+                              value={variant.unit}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  variants: prev.variants.map((item, i) =>
+                                    i === idx ? { ...item, unit: val } : item
+                                  ),
+                                }));
+                              }}
+                              className="w-24 sm:w-24 px-2 py-1 text-xs font-bold text-[#18251d] border border-[#dfe5da] rounded-lg bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
+                            />
+                          </div>
 
-                        {/* Actual Price (MRP) Input for this Unit */}
-                        <div className="flex-1 min-w-[105px] flex items-center gap-1 border border-[#dfe5da] rounded-lg bg-[#fcfdf9] px-2 py-1.5 focus-within:border-[#123d2b]">
-                          <span className="text-[10px] font-bold text-[#667168] shrink-0">
-                            MRP ₹
-                          </span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="Actual"
-                            value={variant.actual_price ?? ""}
-                            onChange={(e) => {
-                              const cleaned = e.target.value.replace(
-                                /[^0-9.]/g,
-                                ""
-                              );
-                              setFormData((prev) => ({
-                                ...prev,
-                                variants: prev.variants.map((item, i) =>
-                                  i === idx
-                                    ? { ...item, actual_price: cleaned }
-                                    : item
-                                ),
-                              }));
-                            }}
-                            className="w-full text-xs font-bold text-[#667168] bg-transparent border-0 outline-none"
-                          />
+                          {/* Mobile-only discount badge & remove button */}
+                          <div className="flex items-center gap-1.5 sm:hidden">
+                            {rowDiscount > 0 ? (
+                              <span className="px-2 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[9.5px] font-extrabold">
+                                {rowDiscount}% OFF
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] text-[9.5px] font-bold">
+                                0% OFF
+                              </span>
+                            )}
+                            {(formData.variants || []).length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    variants: prev.variants.filter(
+                                      (_, i) => i !== idx
+                                    ),
+                                  }));
+                                }}
+                                className="w-6 h-6 rounded-lg bg-red-50 text-[#b82025] text-xs font-bold grid place-items-center cursor-pointer border-0"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
                         </div>
 
-                        {/* Selling Price Input for this Unit */}
-                        <div className="flex-1 min-w-[105px] flex items-center gap-1 border border-[#8ebd35] rounded-lg bg-[#fcfdf9] px-2 py-1.5 focus-within:border-[#123d2b]">
-                          <span className="text-[10px] font-extrabold text-[#123d2b] shrink-0">
-                            Sell ₹
-                          </span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            placeholder="Selling *"
-                            value={variant.price}
-                            onChange={(e) => {
-                              const cleaned = e.target.value.replace(
-                                /[^0-9.]/g,
-                                ""
-                              );
-                              setFormData((prev) => ({
-                                ...prev,
-                                variants: prev.variants.map((item, i) =>
-                                  i === idx ? { ...item, price: cleaned } : item
-                                ),
-                              }));
-                            }}
-                            className="w-full text-xs font-extrabold text-[#18251d] bg-transparent border-0 outline-none"
-                          />
-                        </div>
+                        {/* Bottom line on mobile / Right group on desktop: MRP + Selling Price + Desktop Discount + Desktop Remove */}
+                        <div className="grid grid-cols-2 sm:flex sm:flex-1 items-center gap-2">
+                          <div className="flex items-center gap-1 border border-[#dfe5da] rounded-lg bg-[#fcfdf9] px-2 py-1 focus-within:border-[#123d2b] sm:flex-1">
+                            <span className="text-[9.5px] font-bold text-[#667168] shrink-0">
+                              MRP ₹
+                            </span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="Actual"
+                              value={variant.actual_price ?? ""}
+                              onChange={(e) => {
+                                const cleaned = e.target.value.replace(
+                                  /[^0-9.]/g,
+                                  ""
+                                );
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  variants: prev.variants.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, actual_price: cleaned }
+                                      : item
+                                  ),
+                                }));
+                              }}
+                              className="w-full text-xs font-bold text-[#667168] bg-transparent border-0 outline-none"
+                            />
+                          </div>
 
-                        {/* Auto-calculated Discount Percentage Badge */}
-                        <div className="shrink-0 min-w-[64px] text-right">
-                          {rowDiscount > 0 ? (
-                            <span className="inline-block px-2 py-1 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[10px] font-extrabold">
-                              {rowDiscount}% OFF
+                          <div className="flex items-center gap-1 border border-[#8ebd35] rounded-lg bg-[#fcfdf9] px-2 py-1 focus-within:border-[#123d2b] sm:flex-1">
+                            <span className="text-[9.5px] font-extrabold text-[#123d2b] shrink-0">
+                              Sell ₹
                             </span>
-                          ) : (
-                            <span className="inline-block px-2 py-1 rounded-full bg-[#f4f5f2] text-[#8a938a] text-[10px] font-bold">
-                              0% OFF
-                            </span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              placeholder="Selling *"
+                              value={variant.price}
+                              onChange={(e) => {
+                                const cleaned = e.target.value.replace(
+                                  /[^0-9.]/g,
+                                  ""
+                                );
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  variants: prev.variants.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, price: cleaned }
+                                      : item
+                                  ),
+                                }));
+                              }}
+                              className="w-full text-xs font-extrabold text-[#18251d] bg-transparent border-0 outline-none"
+                            />
+                          </div>
+
+                          {/* Desktop Discount Badge */}
+                          <div className="hidden sm:block shrink-0 min-w-[60px] text-right">
+                            {rowDiscount > 0 ? (
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[9.5px] font-extrabold">
+                                {rowDiscount}% OFF
+                              </span>
+                            ) : (
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] text-[9.5px] font-bold">
+                                0% OFF
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Desktop Remove Row Button */}
+                          {(formData.variants || []).length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  variants: prev.variants.filter(
+                                    (_, i) => i !== idx
+                                  ),
+                                }));
+                              }}
+                              className="hidden sm:grid w-6 h-6 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-xs font-bold place-items-center cursor-pointer border-0 shrink-0"
+                              title="Remove this unit option"
+                            >
+                              ×
+                            </button>
                           )}
                         </div>
-
-                        {/* Remove Row Button (if more than 1 row) */}
-                        {(formData.variants || []).length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFormData((prev) => ({
-                                ...prev,
-                                variants: prev.variants.filter(
-                                  (_, i) => i !== idx
-                                ),
-                              }));
-                            }}
-                            className="w-7 h-7 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-xs font-bold grid place-items-center cursor-pointer border-0 shrink-0"
-                            title="Remove this unit option"
-                          >
-                            ×
-                          </button>
-                        )}
                       </div>
                     );
                   })}

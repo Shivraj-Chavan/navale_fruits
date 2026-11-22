@@ -19,9 +19,9 @@ const SIDEBAR_ITEMS = [
 ];
 
 const DEFAULT_VARIANTS = [
-  { unit: "250 gm", price: "", enabled: true },
-  { unit: "500 gm", price: "", enabled: true },
-  { unit: "1 kg", price: "", enabled: true },
+  { unit: "250 gm", actual_price: "", price: "", enabled: true },
+  { unit: "500 gm", actual_price: "", price: "", enabled: true },
+  { unit: "1 kg", actual_price: "", price: "", enabled: true },
 ];
 
 const PRESET_UNITS = [
@@ -35,15 +35,36 @@ const PRESET_UNITS = [
   "per piece",
 ];
 
+function calcDiscountPercent(actualPrice, sellingPrice) {
+  const actual = Number(actualPrice) || 0;
+  const selling = Number(sellingPrice) || 0;
+  if (actual <= 0 || selling <= 0 || actual <= selling) return 0;
+  return Math.round(((actual - selling) / actual) * 100);
+}
+
 function buildProductVariants(product) {
   if (Array.isArray(product?.variants) && product.variants.length > 0) {
-    return product.variants.map((v) => ({
-      unit: String(v.unit || "1 kg"),
-      price: v.price !== undefined && v.price !== null ? String(v.price) : "",
-      enabled: Boolean(v.enabled),
-    }));
+    return product.variants.map((v) => {
+      const sellingPrice =
+        v.price !== undefined && v.price !== null ? String(v.price) : "";
+      const rawActual =
+        v.actual_price !== undefined && v.actual_price !== null && v.actual_price !== ""
+          ? String(v.actual_price)
+          : sellingPrice;
+      return {
+        unit: String(v.unit || "1 kg"),
+        actual_price: rawActual,
+        price: sellingPrice,
+        discount_percent: calcDiscountPercent(rawActual, sellingPrice),
+        enabled: Boolean(v.enabled),
+      };
+    });
   }
   const basePrice = Number(product?.price) || 0;
+  const baseActual =
+    product?.actual_price !== undefined && product?.actual_price !== null
+      ? Number(product.actual_price)
+      : basePrice;
   const unit = (product?.unit || "per kg").trim();
   const isKg =
     unit.toLowerCase() === "per kg" ||
@@ -52,44 +73,71 @@ function buildProductVariants(product) {
     unit.toLowerCase() === "kg";
 
   if (isKg) {
+    const p250 = basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "";
+    const a250 = baseActual ? String(Math.max(1, Math.round(baseActual * 0.25))) : p250;
+    const p500 = basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "";
+    const a500 = baseActual ? String(Math.max(1, Math.round(baseActual * 0.5))) : p500;
+    const p1kg = basePrice ? String(basePrice) : "";
+    const a1kg = baseActual ? String(baseActual) : p1kg;
     return [
       {
         unit: "250 gm",
-        price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "",
+        actual_price: a250,
+        price: p250,
+        discount_percent: calcDiscountPercent(a250, p250),
         enabled: true,
       },
       {
         unit: "500 gm",
-        price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "",
+        actual_price: a500,
+        price: p500,
+        discount_percent: calcDiscountPercent(a500, p500),
         enabled: true,
       },
       {
         unit: "1 kg",
-        price: basePrice ? String(basePrice) : "",
+        actual_price: a1kg,
+        price: p1kg,
+        discount_percent: calcDiscountPercent(a1kg, p1kg),
         enabled: true,
       },
     ];
   }
 
+  const p250 = basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "";
+  const a250 = baseActual ? String(Math.max(1, Math.round(baseActual * 0.25))) : p250;
+  const p500 = basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "";
+  const a500 = baseActual ? String(Math.max(1, Math.round(baseActual * 0.5))) : p500;
+  const pBase = basePrice ? String(basePrice) : "";
+  const aBase = baseActual ? String(baseActual) : pBase;
+
   return [
     {
       unit: "250 gm",
-      price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.25))) : "",
+      actual_price: a250,
+      price: p250,
+      discount_percent: calcDiscountPercent(a250, p250),
       enabled: false,
     },
     {
       unit: "500 gm",
-      price: basePrice ? String(Math.max(1, Math.round(basePrice * 0.5))) : "",
+      actual_price: a500,
+      price: p500,
+      discount_percent: calcDiscountPercent(a500, p500),
       enabled: false,
     },
     {
       unit: "1 kg",
-      price: basePrice ? String(basePrice) : "",
+      actual_price: aBase,
+      price: pBase,
+      discount_percent: calcDiscountPercent(aBase, pBase),
       enabled: false,
     },
     {
       unit: unit,
-      price: basePrice ? String(basePrice) : "",
+      actual_price: aBase,
+      price: pBase,
+      discount_percent: calcDiscountPercent(aBase, pBase),
       enabled: true,
     },
   ];
@@ -100,6 +148,7 @@ const emptyForm = {
   category: "fruits",
   label: "Fresh pick",
   description: "",
+  actual_price: "",
   price: "",
   unit: "1 kg",
   variants: DEFAULT_VARIANTS.map((v) => ({ ...v })),
@@ -225,6 +274,7 @@ export default function AdminPanel() {
       category: product.category || "fruits",
       label: product.label || "Fresh pick",
       description: product.description || product.desc || "",
+      actual_price: firstActive?.actual_price ?? product.actual_price ?? product.price ?? "",
       price: firstActive?.price ?? product.price ?? "",
       unit: firstActive?.unit || product.unit || "1 kg",
       variants: productVariants,
@@ -267,11 +317,20 @@ export default function AdminPanel() {
     e.preventDefault();
 
     const cleanedVariants = (formData.variants || [])
-      .map((v) => ({
-        unit: String(v.unit || "").trim(),
-        price: Number(v.price || 0),
-        enabled: Boolean(v.enabled),
-      }))
+      .map((v) => {
+        const sellingPrice = Number(v.price || 0);
+        const actualPrice =
+          v.actual_price !== undefined && v.actual_price !== null && v.actual_price !== ""
+            ? Number(v.actual_price)
+            : sellingPrice;
+        return {
+          unit: String(v.unit || "").trim(),
+          actual_price: actualPrice > 0 ? actualPrice : sellingPrice,
+          price: sellingPrice,
+          discount_percent: calcDiscountPercent(actualPrice, sellingPrice),
+          enabled: Boolean(v.enabled),
+        };
+      })
       .filter((v) => v.unit);
 
     const enabledList = cleanedVariants.filter((v) => v.enabled);
@@ -285,7 +344,7 @@ export default function AdminPanel() {
     );
     if (invalidPriceVariant) {
       showToast(
-        `Please enter a valid price for "${invalidPriceVariant.unit}".`
+        `Please enter a valid selling price for "${invalidPriceVariant.unit}".`
       );
       return;
     }
@@ -299,6 +358,7 @@ export default function AdminPanel() {
       payload.append("category", formData.category);
       payload.append("label", formData.label);
       payload.append("description", formData.description);
+      payload.append("actual_price", String(primaryVariant.actual_price));
       payload.append("price", String(primaryVariant.price));
       payload.append("unit", primaryVariant.unit);
       payload.append("variants", JSON.stringify(cleanedVariants));
@@ -420,13 +480,21 @@ export default function AdminPanel() {
         if (p.id !== product.id) return p;
         const activeList = updatedVariants.filter((v) => v.enabled);
         const firstActive = activeList[0] || updatedVariants[0];
+        const nextSelling = Number(firstActive?.price || p.price);
+        const nextActual = Number(
+          firstActive?.actual_price || p.actual_price || nextSelling
+        );
         return {
           ...p,
           variants: updatedVariants.map((v) => ({
             ...v,
+            actual_price: Number(v.actual_price || v.price || 0),
             price: Number(v.price || 0),
+            discount_percent: calcDiscountPercent(v.actual_price, v.price),
           })),
-          price: Number(firstActive?.price || p.price),
+          actual_price: nextActual,
+          price: nextSelling,
+          discount_percent: calcDiscountPercent(nextActual, nextSelling),
           unit: firstActive?.unit || p.unit,
           is_available:
             Boolean(p.is_available) &&
@@ -443,7 +511,9 @@ export default function AdminPanel() {
         body: JSON.stringify({
           variants: updatedVariants.map((v) => ({
             unit: v.unit,
+            actual_price: Number(v.actual_price || v.price || 0),
             price: Number(v.price || 0),
+            discount_percent: calcDiscountPercent(v.actual_price, v.price),
             enabled: Boolean(v.enabled),
           })),
         }),
@@ -972,6 +1042,7 @@ export default function AdminPanel() {
                           <th className="py-3 px-4">Product Details</th>
                           <th className="py-3 px-4">Category</th>
                           <th className="py-3 px-4">Weights &amp; Prices (ON / OFF)</th>
+                          <th className="py-3 px-4">Discount %</th>
                           <th className="py-3 px-4">Stock Quantity</th>
                           <th className="py-3 px-4">Availability</th>
                           <th className="py-3 px-4 text-right">Actions</th>
@@ -1070,41 +1141,118 @@ export default function AdminPanel() {
 
                               {/* Weights & Prices with 1-Click ON/OFF Toggles */}
                               <td className="py-2.5 px-4">
-                                <div className="flex flex-wrap gap-1.5 min-w-[210px] max-w-[300px]">
-                                  {buildProductVariants(product).map((v) => (
-                                    <button
-                                      key={v.unit}
-                                      type="button"
-                                      onClick={() =>
-                                        handleToggleVariantInTable(
-                                          product,
-                                          v.unit
-                                        )
-                                      }
-                                      title={`Click to turn ${v.unit} ${
-                                        v.enabled ? "OFF (Hide)" : "ON (Show)"
-                                      }`}
-                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                                        v.enabled
-                                          ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
-                                          : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-70"
-                                      }`}
-                                    >
-                                      <span
-                                        className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase ${
+                                <div className="flex flex-wrap gap-1.5 min-w-[210px] max-w-[320px]">
+                                  {buildProductVariants(product).map((v) => {
+                                    const hasDiscount =
+                                      Number(v.actual_price) > Number(v.price) &&
+                                      Number(v.price) > 0;
+                                    return (
+                                      <button
+                                        key={v.unit}
+                                        type="button"
+                                        onClick={() =>
+                                          handleToggleVariantInTable(
+                                            product,
+                                            v.unit
+                                          )
+                                        }
+                                        title={`Click to turn ${v.unit} ${
+                                          v.enabled ? "OFF (Hide)" : "ON (Show)"
+                                        }`}
+                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
                                           v.enabled
-                                            ? "bg-[#123d2b] text-white"
-                                            : "bg-gray-300 text-gray-700"
+                                            ? "bg-[#e4f0c6] text-[#123d2b] border-[#8ebd35]"
+                                            : "bg-[#f4f5f2] text-[#8a938a] border-[#dfe5da] opacity-70"
                                         }`}
                                       >
-                                        {v.enabled ? "ON" : "OFF"}
-                                      </span>
-                                      <span>{v.unit}</span>
-                                      <span className="font-extrabold">
-                                        {money(v.price)}
-                                      </span>
-                                    </button>
-                                  ))}
+                                        <span
+                                          className={`px-1.5 py-0.2 rounded text-[9px] font-extrabold uppercase ${
+                                            v.enabled
+                                              ? "bg-[#123d2b] text-white"
+                                              : "bg-gray-300 text-gray-700"
+                                          }`}
+                                        >
+                                          {v.enabled ? "ON" : "OFF"}
+                                        </span>
+                                        <span>{v.unit}</span>
+                                        {hasDiscount && (
+                                          <span className="line-through text-[10px] opacity-65 font-semibold">
+                                            {money(v.actual_price)}
+                                          </span>
+                                        )}
+                                        <span className="font-extrabold">
+                                          {money(v.price)}
+                                        </span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </td>
+
+                              {/* Calculated Discount % Column */}
+                              <td className="py-2.5 px-4 whitespace-nowrap">
+                                <div className="flex flex-col gap-1 items-start">
+                                  {(() => {
+                                    const allVariants = buildProductVariants(product);
+                                    const activeVariants = allVariants.filter(
+                                      (v) => v.enabled
+                                    );
+                                    const listToShow =
+                                      activeVariants.length > 0
+                                        ? activeVariants
+                                        : allVariants;
+                                    const discounted = listToShow.filter(
+                                      (v) =>
+                                        calcDiscountPercent(
+                                          v.actual_price,
+                                          v.price
+                                        ) > 0
+                                    );
+
+                                    if (discounted.length === 0) {
+                                      return (
+                                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#f4f5f2] text-[#8a938a] border border-[#dfe5da] text-[10px] font-bold">
+                                          0% OFF
+                                        </span>
+                                      );
+                                    }
+
+                                    // Check if all discounted variants share the same %
+                                    const uniquePercents = Array.from(
+                                      new Set(
+                                        discounted.map((v) =>
+                                          calcDiscountPercent(
+                                            v.actual_price,
+                                            v.price
+                                          )
+                                        )
+                                      )
+                                    );
+
+                                    if (uniquePercents.length === 1) {
+                                      const pct = uniquePercents[0];
+                                      return (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[11px] font-extrabold">
+                                          🏷️ {pct}% OFF
+                                        </span>
+                                      );
+                                    }
+
+                                    return discounted.map((v) => {
+                                      const pct = calcDiscountPercent(
+                                        v.actual_price,
+                                        v.price
+                                      );
+                                      return (
+                                        <span
+                                          key={v.unit}
+                                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[10px] font-extrabold"
+                                        >
+                                          {v.unit}: {pct}% OFF
+                                        </span>
+                                      );
+                                    });
+                                  })()}
                                 </div>
                               </td>
 
@@ -1397,11 +1545,12 @@ export default function AdminPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <label className="block text-xs font-extrabold text-[#18251d]">
-                      Weights / Units &amp; Prices *
+                      Weights / Units, Actual Price (MRP) &amp; Selling Price *
                     </label>
                     <span className="text-[11px] text-[#667168]">
-                      Turn <strong>ON</strong> the weights you want to show (e.g.{" "}
-                      <strong>250 gm</strong> ON, <strong>500 gm</strong> OFF)
+                      Enter <strong>Actual Price</strong> &amp;{" "}
+                      <strong>Selling Price</strong> to auto-calculate{" "}
+                      <strong>Discount %</strong>
                     </span>
                   </div>
                   <button
@@ -1414,8 +1563,13 @@ export default function AdminPanel() {
                           v.unit.toLowerCase() === "per kg"
                       );
                       const kgPrice = Number(kgRow?.price || 0);
-                      if (!kgPrice) {
-                        showToast("Enter the 1 kg price first to auto-calculate 250g & 500g.");
+                      const kgActual = Number(
+                        kgRow?.actual_price || kgRow?.price || 0
+                      );
+                      if (!kgPrice && !kgActual) {
+                        showToast(
+                          "Enter the 1 kg price first to auto-calculate 250g & 500g."
+                        );
                         return;
                       }
                       setFormData((prev) => ({
@@ -1424,13 +1578,23 @@ export default function AdminPanel() {
                           if (v.unit.toLowerCase() === "250 gm") {
                             return {
                               ...v,
-                              price: String(Math.max(1, Math.round(kgPrice * 0.25))),
+                              actual_price: kgActual
+                                ? String(Math.max(1, Math.round(kgActual * 0.25)))
+                                : v.actual_price,
+                              price: kgPrice
+                                ? String(Math.max(1, Math.round(kgPrice * 0.25)))
+                                : v.price,
                             };
                           }
                           if (v.unit.toLowerCase() === "500 gm") {
                             return {
                               ...v,
-                              price: String(Math.max(1, Math.round(kgPrice * 0.5))),
+                              actual_price: kgActual
+                                ? String(Math.max(1, Math.round(kgActual * 0.5)))
+                                : v.actual_price,
+                              price: kgPrice
+                                ? String(Math.max(1, Math.round(kgPrice * 0.5)))
+                                : v.price,
                             };
                           }
                           return v;
@@ -1443,102 +1607,158 @@ export default function AdminPanel() {
                   </button>
                 </div>
 
+                {/* Column labels for Variant Rows */}
+                <div className="hidden sm:grid sm:grid-cols-12 gap-2 px-2.5 text-[10px] font-extrabold uppercase tracking-wider text-[#667168]">
+                  <div className="col-span-2">Status</div>
+                  <div className="col-span-3">Weight / Unit</div>
+                  <div className="col-span-3">Actual Price (MRP)</div>
+                  <div className="col-span-3">Selling Price *</div>
+                  <div className="col-span-1 text-right">Discount</div>
+                </div>
+
                 {/* Variant Rows */}
                 <div className="space-y-2">
-                  {(formData.variants || []).map((variant, idx) => (
-                    <div
-                      key={idx}
-                      className={`flex items-center gap-2.5 p-2.5 rounded-xl border transition ${
-                        variant.enabled
-                          ? "bg-white border-[#8ebd35]"
-                          : "bg-[#f1f2ee] border-[#dfe5da] opacity-75"
-                      }`}
-                    >
-                      {/* ON / OFF Toggle Button */}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFormData((prev) => ({
-                            ...prev,
-                            variants: prev.variants.map((item, i) =>
-                              i === idx
-                                ? { ...item, enabled: !item.enabled }
-                                : item
-                            ),
-                          }));
-                        }}
-                        className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 shrink-0 transition ${
+                  {(formData.variants || []).map((variant, idx) => {
+                    const rowDiscount = calcDiscountPercent(
+                      variant.actual_price,
+                      variant.price
+                    );
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex flex-wrap sm:flex-nowrap items-center gap-2 p-2.5 rounded-xl border transition ${
                           variant.enabled
-                            ? "bg-[#123d2b] text-white"
-                            : "bg-gray-300 text-gray-700"
+                            ? "bg-white border-[#8ebd35]"
+                            : "bg-[#f1f2ee] border-[#dfe5da] opacity-75"
                         }`}
                       >
-                        {variant.enabled ? "● ON" : "○ OFF"}
-                      </button>
-
-                      {/* Unit Name Input */}
-                      <input
-                        type="text"
-                        placeholder="e.g. 250 gm"
-                        value={variant.unit}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setFormData((prev) => ({
-                            ...prev,
-                            variants: prev.variants.map((item, i) =>
-                              i === idx ? { ...item, unit: val } : item
-                            ),
-                          }));
-                        }}
-                        className="w-28 sm:w-32 px-2.5 py-1.5 text-xs font-bold text-[#18251d] border border-[#dfe5da] rounded-lg bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
-                      />
-
-                      {/* Price Input for this Unit */}
-                      <div className="flex-1 flex items-center gap-1.5 border border-[#dfe5da] rounded-lg bg-[#fcfdf9] px-2.5 py-1.5 focus-within:border-[#123d2b]">
-                        <span className="text-xs font-extrabold text-[#123d2b]">
-                          ₹
-                        </span>
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="Price"
-                          value={variant.price}
-                          onChange={(e) => {
-                            const cleaned = e.target.value.replace(
-                              /[^0-9.]/g,
-                              ""
-                            );
-                            setFormData((prev) => ({
-                              ...prev,
-                              variants: prev.variants.map((item, i) =>
-                                i === idx ? { ...item, price: cleaned } : item
-                              ),
-                            }));
-                          }}
-                          className="w-full text-xs font-extrabold text-[#18251d] bg-transparent border-0 outline-none"
-                        />
-                      </div>
-
-                      {/* Remove Row Button (if more than 1 row) */}
-                      {(formData.variants || []).length > 1 && (
+                        {/* ON / OFF Toggle Button */}
                         <button
                           type="button"
                           onClick={() => {
                             setFormData((prev) => ({
                               ...prev,
-                              variants: prev.variants.filter(
-                                (_, i) => i !== idx
+                              variants: prev.variants.map((item, i) =>
+                                i === idx
+                                  ? { ...item, enabled: !item.enabled }
+                                  : item
                               ),
                             }));
                           }}
-                          className="w-7 h-7 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-xs font-bold grid place-items-center cursor-pointer border-0 shrink-0"
-                          title="Remove this unit option"
+                          className={`px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold cursor-pointer border-0 shrink-0 transition ${
+                            variant.enabled
+                              ? "bg-[#123d2b] text-white"
+                              : "bg-gray-300 text-gray-700"
+                          }`}
                         >
-                          ×
+                          {variant.enabled ? "● ON" : "○ OFF"}
                         </button>
-                      )}
-                    </div>
-                  ))}
+
+                        {/* Unit Name Input */}
+                        <input
+                          type="text"
+                          placeholder="e.g. 250 gm"
+                          value={variant.unit}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormData((prev) => ({
+                              ...prev,
+                              variants: prev.variants.map((item, i) =>
+                                i === idx ? { ...item, unit: val } : item
+                              ),
+                            }));
+                          }}
+                          className="w-24 sm:w-28 px-2.5 py-1.5 text-xs font-bold text-[#18251d] border border-[#dfe5da] rounded-lg bg-[#fcfdf9] focus:outline-none focus:border-[#123d2b]"
+                        />
+
+                        {/* Actual Price (MRP) Input for this Unit */}
+                        <div className="flex-1 min-w-[105px] flex items-center gap-1 border border-[#dfe5da] rounded-lg bg-[#fcfdf9] px-2 py-1.5 focus-within:border-[#123d2b]">
+                          <span className="text-[10px] font-bold text-[#667168] shrink-0">
+                            MRP ₹
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Actual"
+                            value={variant.actual_price ?? ""}
+                            onChange={(e) => {
+                              const cleaned = e.target.value.replace(
+                                /[^0-9.]/g,
+                                ""
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                variants: prev.variants.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, actual_price: cleaned }
+                                    : item
+                                ),
+                              }));
+                            }}
+                            className="w-full text-xs font-bold text-[#667168] bg-transparent border-0 outline-none"
+                          />
+                        </div>
+
+                        {/* Selling Price Input for this Unit */}
+                        <div className="flex-1 min-w-[105px] flex items-center gap-1 border border-[#8ebd35] rounded-lg bg-[#fcfdf9] px-2 py-1.5 focus-within:border-[#123d2b]">
+                          <span className="text-[10px] font-extrabold text-[#123d2b] shrink-0">
+                            Sell ₹
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Selling *"
+                            value={variant.price}
+                            onChange={(e) => {
+                              const cleaned = e.target.value.replace(
+                                /[^0-9.]/g,
+                                ""
+                              );
+                              setFormData((prev) => ({
+                                ...prev,
+                                variants: prev.variants.map((item, i) =>
+                                  i === idx ? { ...item, price: cleaned } : item
+                                ),
+                              }));
+                            }}
+                            className="w-full text-xs font-extrabold text-[#18251d] bg-transparent border-0 outline-none"
+                          />
+                        </div>
+
+                        {/* Auto-calculated Discount Percentage Badge */}
+                        <div className="shrink-0 min-w-[64px] text-right">
+                          {rowDiscount > 0 ? (
+                            <span className="inline-block px-2 py-1 rounded-full bg-[#ffe8e8] text-[#b82025] border border-[#f5c2c4] text-[10px] font-extrabold">
+                              {rowDiscount}% OFF
+                            </span>
+                          ) : (
+                            <span className="inline-block px-2 py-1 rounded-full bg-[#f4f5f2] text-[#8a938a] text-[10px] font-bold">
+                              0% OFF
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Remove Row Button (if more than 1 row) */}
+                        {(formData.variants || []).length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFormData((prev) => ({
+                                ...prev,
+                                variants: prev.variants.filter(
+                                  (_, i) => i !== idx
+                                ),
+                              }));
+                            }}
+                            className="w-7 h-7 rounded-lg bg-red-50 hover:bg-[#b82025] text-[#b82025] hover:text-white text-xs font-bold grid place-items-center cursor-pointer border-0 shrink-0"
+                            title="Remove this unit option"
+                          >
+                            ×
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Quick Add Unit Pills */}
@@ -1560,7 +1780,12 @@ export default function AdminPanel() {
                             ...prev,
                             variants: [
                               ...(prev.variants || []),
-                              { unit: preset, price: "", enabled: true },
+                              {
+                                unit: preset,
+                                actual_price: "",
+                                price: "",
+                                enabled: true,
+                              },
                             ],
                           }))
                         }
@@ -1577,7 +1802,12 @@ export default function AdminPanel() {
                         ...prev,
                         variants: [
                           ...(prev.variants || []),
-                          { unit: "", price: "", enabled: true },
+                          {
+                            unit: "",
+                            actual_price: "",
+                            price: "",
+                            enabled: true,
+                          },
                         ],
                       }))
                     }

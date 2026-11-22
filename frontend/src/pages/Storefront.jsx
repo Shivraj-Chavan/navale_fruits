@@ -247,14 +247,46 @@ export default function Storefront() {
     return () => observer.disconnect();
   }, [filteredProducts.length, visibleCount]);
 
+  const calcDiscountPercent = (actualPrice, sellingPrice) => {
+    const actual = Number(actualPrice) || 0;
+    const selling = Number(sellingPrice) || 0;
+    if (actual <= 0 || selling <= 0 || actual <= selling) return 0;
+    return Math.round(((actual - selling) / actual) * 100);
+  };
+
   const getEnabledVariants = (product) => {
     if (Array.isArray(product.variants) && product.variants.length > 0) {
-      return product.variants.filter((v) => v.enabled);
+      return product.variants
+        .filter((v) => v.enabled)
+        .map((v) => {
+          const price = Number(v.price || 0);
+          const actual_price =
+            v.actual_price !== undefined &&
+            v.actual_price !== null &&
+            Number(v.actual_price) > 0
+              ? Number(v.actual_price)
+              : price;
+          return {
+            ...v,
+            price,
+            actual_price,
+            discount_percent: calcDiscountPercent(actual_price, price),
+          };
+        });
     }
+    const price = Number(product.price || 0);
+    const actual_price =
+      product.actual_price !== undefined &&
+      product.actual_price !== null &&
+      Number(product.actual_price) > 0
+        ? Number(product.actual_price)
+        : price;
     return [
       {
         unit: product.unit || "per kg",
-        price: Number(product.price || 0),
+        price,
+        actual_price,
+        discount_percent: calcDiscountPercent(actual_price, price),
         enabled: true,
       },
     ];
@@ -263,9 +295,18 @@ export default function Storefront() {
   const getActiveVariant = (product) => {
     const enabled = getEnabledVariants(product);
     if (enabled.length === 0) {
+      const price = Number(product.price || 0);
+      const actual_price =
+        product.actual_price !== undefined &&
+        product.actual_price !== null &&
+        Number(product.actual_price) > 0
+          ? Number(product.actual_price)
+          : price;
       return {
         unit: product.unit || "per kg",
-        price: Number(product.price || 0),
+        price,
+        actual_price,
+        discount_percent: calcDiscountPercent(actual_price, price),
         enabled: false,
       };
     }
@@ -498,6 +539,25 @@ export default function Storefront() {
           >
             {isAvailable ? p.label : "Out of Stock"}
           </span>
+          {isAvailable && activeVariant.discount_percent > 0 && (
+            <span
+              style={{
+                position: "absolute",
+                top: "10px",
+                right: "10px",
+                background: "#b82025",
+                color: "#ffffff",
+                fontSize: "10px",
+                fontWeight: 800,
+                padding: "3px 8px",
+                borderRadius: "999px",
+                boxShadow: "0 3px 8px rgba(184, 32, 37, 0.25)",
+                zIndex: 2,
+              }}
+            >
+              {activeVariant.discount_percent}% OFF
+            </span>
+          )}
           {isAvailable && enabledVariants.length > 1 && (
             <span className="product-sizes-pill">
               {enabledVariants.length} sizes
@@ -512,8 +572,54 @@ export default function Storefront() {
 
           <div className="product-bottom">
             <div className="product-price-block">
-              <div className="product-price">{money(activeVariant.price)}</div>
-              <span className="product-unit-pill">{activeVariant.unit}</span>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "baseline",
+                  gap: "6px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div className="product-price">
+                  {money(activeVariant.price)}
+                </div>
+                {activeVariant.discount_percent > 0 && (
+                  <span
+                    style={{
+                      fontSize: "11px",
+                      color: "#8a938a",
+                      textDecoration: "line-through",
+                      fontWeight: 700,
+                    }}
+                  >
+                    {money(activeVariant.actual_price)}
+                  </span>
+                )}
+              </div>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "5px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <span className="product-unit-pill">{activeVariant.unit}</span>
+                {activeVariant.discount_percent > 0 && (
+                  <span
+                    style={{
+                      fontSize: "9.5px",
+                      fontWeight: 800,
+                      color: "#b82025",
+                      background: "#ffe8e8",
+                      padding: "1px 6px",
+                      borderRadius: "999px",
+                    }}
+                  >
+                    {activeVariant.discount_percent}% OFF
+                  </span>
+                )}
+              </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "5px" }}>
               <button
@@ -1841,6 +1947,24 @@ export default function Storefront() {
                   }}
                 />
                 <span className="product-tag">{detailProduct.label}</span>
+                {activeVariant.discount_percent > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: "12px",
+                      right: "12px",
+                      background: "#b82025",
+                      color: "#ffffff",
+                      fontSize: "11px",
+                      fontWeight: 800,
+                      padding: "4px 10px",
+                      borderRadius: "999px",
+                      boxShadow: "0 4px 10px rgba(184, 32, 37, 0.25)",
+                    }}
+                  >
+                    {activeVariant.discount_percent}% OFF
+                  </span>
+                )}
               </div>
 
               <div className="product-category" style={{ marginBottom: "4px" }}>
@@ -1888,6 +2012,7 @@ export default function Storefront() {
                       const isSelected = activeVariant.unit === v.unit;
                       const variantKey = `${detailProduct.id}__${v.unit}`;
                       const vQty = cart[variantKey] || 0;
+                      const vDiscount = v.discount_percent || 0;
                       return (
                         <button
                           key={v.unit}
@@ -1912,19 +2037,49 @@ export default function Storefront() {
                             display: "flex",
                             flexDirection: "column",
                             alignItems: "center",
-                            minWidth: "82px",
+                            minWidth: "90px",
                             transition: "all 0.15s",
+                            position: "relative",
                           }}
                         >
+                          {vDiscount > 0 && (
+                            <span
+                              style={{
+                                fontSize: "9px",
+                                fontWeight: 800,
+                                background: isSelected ? "#d8ef9a" : "#ffe8e8",
+                                color: isSelected ? "#123d2b" : "#b82025",
+                                padding: "1px 6px",
+                                borderRadius: "999px",
+                                marginBottom: "3px",
+                              }}
+                            >
+                              {vDiscount}% OFF
+                            </span>
+                          )}
                           <span>{v.unit}</span>
                           <span
                             style={{
                               fontSize: "11px",
-                              opacity: isSelected ? 0.9 : 0.75,
+                              opacity: isSelected ? 0.95 : 0.85,
                               marginTop: "2px",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: "4px",
                             }}
                           >
-                            {money(v.price)}
+                            <strong>{money(v.price)}</strong>
+                            {vDiscount > 0 && (
+                              <span
+                                style={{
+                                  textDecoration: "line-through",
+                                  opacity: 0.7,
+                                  fontSize: "10px",
+                                }}
+                              >
+                                {money(v.actual_price)}
+                              </span>
+                            )}
                             {vQty > 0 ? ` (${vQty})` : ""}
                           </span>
                         </button>
@@ -2025,19 +2180,75 @@ export default function Storefront() {
                   >
                     Price ({activeVariant.unit})
                   </span>
-                  <strong
+                  <div
                     style={{
-                      fontSize: "22px",
-                      fontWeight: 800,
-                      color: "var(--green)",
+                      display: "flex",
+                      alignItems: "baseline",
+                      gap: "8px",
+                      flexWrap: "wrap",
                     }}
                   >
-                    {money(
-                      currentQtyInCart > 0
-                        ? activeVariant.price * currentQtyInCart
-                        : activeVariant.price
+                    <strong
+                      style={{
+                        fontSize: "22px",
+                        fontWeight: 800,
+                        color: "var(--green)",
+                      }}
+                    >
+                      {money(
+                        currentQtyInCart > 0
+                          ? activeVariant.price * currentQtyInCart
+                          : activeVariant.price
+                      )}
+                    </strong>
+                    {activeVariant.discount_percent > 0 && (
+                      <>
+                        <span
+                          style={{
+                            fontSize: "13px",
+                            color: "#8a938a",
+                            textDecoration: "line-through",
+                            fontWeight: 700,
+                          }}
+                        >
+                          {money(
+                            currentQtyInCart > 0
+                              ? activeVariant.actual_price * currentQtyInCart
+                              : activeVariant.actual_price
+                          )}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: "10.5px",
+                            fontWeight: 800,
+                            color: "#b82025",
+                            background: "#ffe8e8",
+                            padding: "2px 8px",
+                            borderRadius: "999px",
+                          }}
+                        >
+                          {activeVariant.discount_percent}% OFF
+                        </span>
+                      </>
                     )}
-                  </strong>
+                  </div>
+                  {activeVariant.discount_percent > 0 && (
+                    <small
+                      style={{
+                        display: "block",
+                        fontSize: "10.5px",
+                        fontWeight: 700,
+                        color: "#15803d",
+                        marginTop: "2px",
+                      }}
+                    >
+                      You save{" "}
+                      {money(
+                        (activeVariant.actual_price - activeVariant.price) *
+                          (currentQtyInCart > 0 ? currentQtyInCart : 1)
+                      )}
+                    </small>
+                  )}
                   {currentQtyInCart > 0 && (
                     <small
                       style={{

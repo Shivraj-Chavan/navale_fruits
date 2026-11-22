@@ -186,6 +186,15 @@ async function initDatabase() {
     console.log("Added stock_quantity column to products table.");
   }
 
+  // Ensure actual_price column exists for MRP / Actual Price & Discount calculation
+  const [actualPriceCols] = await pool.query(`SHOW COLUMNS FROM products LIKE 'actual_price'`);
+  if (actualPriceCols.length === 0) {
+    await pool.query(
+      `ALTER TABLE products ADD COLUMN actual_price DECIMAL(10, 2) NULL AFTER price`
+    );
+    console.log("Added actual_price column to products table.");
+  }
+
   // Ensure variants JSON column exists for multi-weight/unit options (250gm, 500gm, 1kg, etc.)
   const [variantCols] = await pool.query(`SHOW COLUMNS FROM products LIKE 'variants'`);
   if (variantCols.length === 0) {

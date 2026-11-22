@@ -92,9 +92,22 @@ function deleteLocalFileIfUploaded(imagePath) {
   }
 }
 
+function calcDiscountPercent(actualPrice, sellingPrice) {
+  const act = Number(actualPrice) || 0;
+  const sell = Number(sellingPrice) || 0;
+  if (act > sell && act > 0) {
+    return Math.round(((act - sell) / act) * 100);
+  }
+  return 0;
+}
+
 // Build default variants when a product has no stored variants JSON yet
-function buildDefaultVariants(price, unit) {
+function buildDefaultVariants(price, unit, actualPrice) {
   const basePrice = Number(price) || 0;
+  const baseActual =
+    actualPrice !== undefined && actualPrice !== null && Number(actualPrice) > 0
+      ? Number(actualPrice)
+      : basePrice;
   const cleanUnit = (unit || "per kg").trim();
   const isKg =
     cleanUnit.toLowerCase() === "per kg" ||
@@ -103,50 +116,79 @@ function buildDefaultVariants(price, unit) {
     cleanUnit.toLowerCase() === "kg";
 
   if (isKg) {
+    const p250 = Math.max(1, Math.round(basePrice * 0.25));
+    const a250 = Math.max(p250, Math.round(baseActual * 0.25));
+    const p500 = Math.max(1, Math.round(basePrice * 0.5));
+    const a500 = Math.max(p500, Math.round(baseActual * 0.5));
+
     return [
       {
         unit: "250 gm",
-        price: Math.max(1, Math.round(basePrice * 0.25)),
+        actual_price: a250,
+        price: p250,
+        discount_percent: calcDiscountPercent(a250, p250),
         enabled: true,
       },
       {
         unit: "500 gm",
-        price: Math.max(1, Math.round(basePrice * 0.5)),
+        actual_price: a500,
+        price: p500,
+        discount_percent: calcDiscountPercent(a500, p500),
         enabled: true,
       },
       {
         unit: "1 kg",
+        actual_price: baseActual,
         price: basePrice,
+        discount_percent: calcDiscountPercent(baseActual, basePrice),
         enabled: true,
       },
     ];
   }
 
+  const p250 = Math.max(1, Math.round(basePrice * 0.25));
+  const a250 = Math.max(p250, Math.round(baseActual * 0.25));
+  const p500 = Math.max(1, Math.round(basePrice * 0.5));
+  const a500 = Math.max(p500, Math.round(baseActual * 0.5));
+
   return [
     {
       unit: "250 gm",
-      price: Math.max(1, Math.round(basePrice * 0.25)),
+      actual_price: a250,
+      price: p250,
+      discount_percent: calcDiscountPercent(a250, p250),
       enabled: false,
     },
     {
       unit: "500 gm",
-      price: Math.max(1, Math.round(basePrice * 0.5)),
+      actual_price: a500,
+      price: p500,
+      discount_percent: calcDiscountPercent(a500, p500),
       enabled: false,
     },
     {
       unit: "1 kg",
+      actual_price: baseActual,
       price: basePrice,
+      discount_percent: calcDiscountPercent(baseActual, basePrice),
       enabled: false,
     },
     {
       unit: cleanUnit,
+      actual_price: baseActual,
       price: basePrice,
+      discount_percent: calcDiscountPercent(baseActual, basePrice),
       enabled: true,
     },
   ];
 }
 
-function normalizeVariants(rawVariants, fallbackPrice, fallbackUnit) {
+function normalizeVariants(
+  rawVariants,
+  fallbackPrice,
+  fallbackUnit,
+  fallbackActualPrice
+) {
   let list = rawVariants;
   if (typeof rawVariants === "string" && rawVariants.trim()) {
     try {
@@ -157,16 +199,27 @@ function normalizeVariants(rawVariants, fallbackPrice, fallbackUnit) {
   }
 
   if (!Array.isArray(list) || list.length === 0) {
-    return buildDefaultVariants(fallbackPrice, fallbackUnit);
+    return buildDefaultVariants(
+      fallbackPrice,
+      fallbackUnit,
+      fallbackActualPrice
+    );
   }
 
   const sanitized = list
     .map((item) => {
       if (!item || !item.unit) return null;
-      const p = Number(item.price);
+      const sellPrice = Number(item.price ?? item.selling_price);
+      const safeSell =
+        Number.isFinite(sellPrice) && sellPrice >= 0 ? sellPrice : 0;
+      const actPrice = Number(item.actual_price);
+      const safeActual =
+        Number.isFinite(actPrice) && actPrice > 0 ? actPrice : safeSell;
       return {
         unit: String(item.unit).trim(),
-        price: Number.isFinite(p) && p >= 0 ? p : 0,
+        actual_price: safeActual,
+        price: safeSell,
+        discount_percent: calcDiscountPercent(safeActual, safeSell),
         enabled:
           item.enabled === true ||
           item.enabled === "true" ||
@@ -178,7 +231,7 @@ function normalizeVariants(rawVariants, fallbackPrice, fallbackUnit) {
 
   return sanitized.length > 0
     ? sanitized
-    : buildDefaultVariants(fallbackPrice, fallbackUnit);
+    : buildDefaultVariants(fallbackPrice, fallbackUnit, fallbackActualPrice);
 }
 
 // Format product database rows
@@ -188,12 +241,23 @@ function formatProductRow(row) {
       ? Number(row.stock_quantity)
       : 50;
 
-  const variants = normalizeVariants(row.variants, row.price, row.unit);
+  const variants = normalizeVariants(
+    row.variants,
+    row.price,
+    row.unit,
+    row.actual_price
+  );
   const enabledVariants = variants.filter((v) => v.enabled);
   const primaryVariant = enabledVariants[0] || variants[0] || {
     unit: row.unit || "per kg",
+    actual_price: Number(row.actual_price || row.price) || 0,
     price: Number(row.price) || 0,
   };
+
+  const finalPrice = Number(primaryVariant.price ?? row.price) || 0;
+  const finalActualPrice =
+    Number(primaryVariant.actual_price ?? row.actual_price ?? finalPrice) ||
+    finalPrice;
 
   return {
     id: row.id,
@@ -202,7 +266,9 @@ function formatProductRow(row) {
     label: row.label || "Fresh pick",
     desc: row.description || "",
     description: row.description || "",
-    price: Number(primaryVariant.price ?? row.price),
+    actual_price: finalActualPrice,
+    price: finalPrice,
+    discount_percent: calcDiscountPercent(finalActualPrice, finalPrice),
     unit: primaryVariant.unit || row.unit || "per kg",
     variants,
     stock_quantity: stockQty,
@@ -265,6 +331,7 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
       label = "Fresh pick",
       description = "",
       desc = "",
+      actual_price,
       price,
       unit = "1 kg",
       variants: rawVariants,
@@ -282,7 +349,10 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
     const normalizedVariants = normalizeVariants(
       rawVariants,
       price !== undefined && price !== "" ? Number(price) : 0,
-      unit
+      unit,
+      actual_price !== undefined && actual_price !== ""
+        ? Number(actual_price)
+        : undefined
     );
     const firstActive =
       normalizedVariants.find((v) => v.enabled) || normalizedVariants[0];
@@ -291,6 +361,10 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
       price !== undefined && price !== ""
         ? Number(price)
         : Number(firstActive?.price ?? 0);
+    const parsedActualPrice =
+      actual_price !== undefined && actual_price !== ""
+        ? Number(actual_price)
+        : Number(firstActive?.actual_price ?? parsedPrice);
     const finalUnit = (firstActive?.unit || unit || "1 kg").trim();
     const parsedQty = Number(stock_quantity);
 
@@ -325,15 +399,16 @@ app.post("/api/products", upload.single("imageFile"), async (req, res) => {
 
     const [result] = await pool.query(
       `INSERT INTO products
-       (name, category, label, description, price, unit,
+       (name, category, label, description, price, actual_price, unit,
         stock_quantity, variants, image, is_available)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         name.trim(),
         category.trim(),
         label.trim(),
         finalDesc.trim(),
         parsedPrice,
+        parsedActualPrice,
         finalUnit,
         parsedQty,
         JSON.stringify(normalizedVariants),
@@ -386,6 +461,7 @@ app.put(
         label = existing.label,
         description,
         desc,
+        actual_price,
         price = existing.price,
         unit = existing.unit,
         variants: rawVariants,
@@ -397,8 +473,13 @@ app.put(
 
       const normalizedVariants =
         rawVariants !== undefined
-          ? normalizeVariants(rawVariants, price, unit)
-          : normalizeVariants(existing.variants, price, unit);
+          ? normalizeVariants(rawVariants, price, unit, actual_price)
+          : normalizeVariants(
+              existing.variants,
+              price,
+              unit,
+              actual_price ?? existing.actual_price
+            );
 
       const firstActive =
         normalizedVariants.find((v) => v.enabled) || normalizedVariants[0];
@@ -407,6 +488,10 @@ app.put(
         rawVariants !== undefined && firstActive
           ? Number(firstActive.price)
           : Number(price);
+      const parsedActualPrice =
+        rawVariants !== undefined && firstActive
+          ? Number(firstActive.actual_price ?? parsedPrice)
+          : Number(actual_price ?? existing.actual_price ?? parsedPrice);
       const finalUnit =
         rawVariants !== undefined && firstActive
           ? String(firstActive.unit).trim()
@@ -481,7 +566,7 @@ app.put(
       await pool.query(
         `UPDATE products
          SET name = ?, category = ?, label = ?, description = ?,
-             price = ?, unit = ?, stock_quantity = ?, variants = ?, image = ?,
+             price = ?, actual_price = ?, unit = ?, stock_quantity = ?, variants = ?, image = ?,
              is_available = ?
          WHERE id = ?`,
         [
@@ -490,6 +575,7 @@ app.put(
           String(label).trim(),
           String(finalDesc).trim(),
           parsedPrice,
+          parsedActualPrice,
           finalUnit,
           parsedQty,
           JSON.stringify(normalizedVariants),
@@ -591,16 +677,28 @@ const updateVariantsHandler = async (req, res) => {
     }
 
     const existing = existingRows[0];
-    const normalized = normalizeVariants(variants, existing.price, existing.unit);
+    const normalized = normalizeVariants(
+      variants,
+      existing.price,
+      existing.unit,
+      existing.actual_price
+    );
     const firstActive = normalized.find((v) => v.enabled) || normalized[0];
-    const nextPrice = firstActive ? Number(firstActive.price) : Number(existing.price);
-    const nextUnit = firstActive ? String(firstActive.unit) : String(existing.unit);
+    const nextPrice = firstActive
+      ? Number(firstActive.price)
+      : Number(existing.price);
+    const nextActualPrice = firstActive
+      ? Number(firstActive.actual_price ?? nextPrice)
+      : Number(existing.actual_price ?? nextPrice);
+    const nextUnit = firstActive
+      ? String(firstActive.unit)
+      : String(existing.unit);
 
     await pool.query(
       `UPDATE products
-       SET variants = ?, price = ?, unit = ?
+       SET variants = ?, price = ?, actual_price = ?, unit = ?
        WHERE id = ?`,
-      [JSON.stringify(normalized), nextPrice, nextUnit, id]
+      [JSON.stringify(normalized), nextPrice, nextActualPrice, nextUnit, id]
     );
 
     const [updatedRows] = await pool.query(

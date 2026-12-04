@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
+import api, { API_BASE_URL } from "../api/axiosInstance";
 
 const WHATSAPP_NUMBER = "918329155157";
 
@@ -69,14 +70,15 @@ const money = (amount) =>
 export function resolveImageUrl(img) {
   if (!img || !String(img).trim()) return "/assets/navale-banner.png";
   const trimmed = String(img).trim();
-  if (
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("/")
-  ) {
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
-  return `/${trimmed}`;
+  const normalizedPath = trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+  // Prepend VITE_API_BASE_URL for backend-served uploaded images
+  if (normalizedPath.startsWith("/uploads/") && API_BASE_URL) {
+    return `${API_BASE_URL}${normalizedPath}`;
+  }
+  return normalizedPath;
 }
 
 const INITIAL_BATCH = 10;
@@ -124,14 +126,12 @@ export default function Storefront() {
   useEffect(() => {
     async function loadProducts() {
       try {
-        const res = await fetch("/api/products");
-        if (!res.ok) throw new Error("Failed to fetch products");
-        const data = await res.json();
+        const { data } = await api.get("/api/products");
         setProducts(
           Array.isArray(data) && data.length > 0 ? data : fallbackProducts
         );
       } catch (err) {
-        console.warn("Using fallback products list:", err.message);
+        console.warn("Using fallback products list:", err.normalizedMessage || err.message);
         setProducts(fallbackProducts);
       }
     }
@@ -474,13 +474,9 @@ export default function Storefront() {
       id: product.id,
       qty,
     }));
-    fetch("/api/orders/checkout", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items: orderedItems }),
-    })
-      .then((res) => res.json())
-      .then((resData) => {
+    api
+      .post("/api/orders/checkout", { items: orderedItems })
+      .then(({ data: resData }) => {
         if (resData && Array.isArray(resData.products)) {
           setProducts(resData.products);
         }

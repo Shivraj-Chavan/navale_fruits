@@ -4,7 +4,7 @@ const cors = require("cors");
 const path = require("path");
 const fs = require("fs");
 const multer = require("multer");
-require("dotenv").config();
+require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const { initDatabase, getPool } = require("./db");
 
@@ -285,9 +285,9 @@ function formatProductRow(row) {
 // Admin login
 app.post("/api/admin/login", (req, res) => {
   const { password } = req.body;
-  const expected = process.env.ADMIN_PASSWORD || "navalestore@123";
+  const expected = (process.env.ADMIN_PASSWORD || "navalestore@123").trim();
 
-  if (password === expected) {
+  if (String(password || "").trim() === expected) {
     return res.json({
       success: true,
       token: "navale-admin-authenticated",

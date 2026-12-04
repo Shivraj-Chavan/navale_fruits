@@ -285,7 +285,7 @@ function formatProductRow(row) {
 // Admin login
 app.post("/api/admin/login", (req, res) => {
   const { password } = req.body;
-  const expected = process.env.ADMIN_PASSWORD || "navale123";
+  const expected = process.env.ADMIN_PASSWORD || "navalestore@123";
 
   if (password === expected) {
     return res.json({

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { resolveImageUrl } from "./Storefront";
+import api from "../api/axiosInstance";
 
 const CATEGORIES = [
   { id: "fruits", label: "Fruits" },
@@ -202,12 +203,13 @@ export default function AdminPanel() {
   const fetchProducts = async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/products");
-      if (!res.ok) throw new Error("Failed to fetch products");
-      const data = await res.json();
+      const { data } = await api.get("/api/products");
       setProducts(Array.isArray(data) ? data : []);
     } catch (err) {
-      showToast("Error loading products from server: " + err.message);
+      showToast(
+        "Error loading products from server: " +
+          (err.normalizedMessage || err.message)
+      );
     } finally {
       setLoading(false);
     }
@@ -223,20 +225,17 @@ export default function AdminPanel() {
     e.preventDefault();
     setLoginError("");
     try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const { data } = await api.post("/api/admin/login", { password });
+      if (data?.success) {
         localStorage.setItem("navale_admin_auth", "true");
         setIsAuthenticated(true);
       } else {
-        setLoginError(data.message || "Invalid password");
+        setLoginError(data?.message || "Invalid password");
       }
-    } catch {
-      if (password === "navale123") {
+    } catch (err) {
+      if (err.response) {
+        setLoginError(err.normalizedMessage || "Invalid password");
+      } else if (password === "navalestore@123") {
         localStorage.setItem("navale_admin_auth", "true");
         setIsAuthenticated(true);
       } else {
@@ -378,19 +377,11 @@ export default function AdminPanel() {
       const url = editingProduct
         ? `/api/products/${editingProduct.id}`
         : "/api/products";
-      const method = editingProduct ? "PUT" : "POST";
 
-      const res = await fetch(url, {
-        method,
-        body: payload,
-      });
+      const { data: saved } = editingProduct
+        ? await api.put(url, payload)
+        : await api.post(url, payload);
 
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.message || "Failed to save product");
-      }
-
-      const saved = await res.json();
       if (editingProduct) {
         setProducts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
         showToast(`Updated "${saved.name}"`);
@@ -401,7 +392,7 @@ export default function AdminPanel() {
       }
       setIsModalOpen(false);
     } catch (err) {
-      showToast(err.message);
+      showToast(err.normalizedMessage || err.message || "Failed to save product");
     } finally {
       setSubmitting(false);
     }
@@ -421,31 +412,37 @@ export default function AdminPanel() {
     );
 
     try {
-      let res = await fetch(`/api/products/${product.id}/quantity`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stock_quantity: clamped }),
-      });
-
-      // Fallback to main PUT endpoint if older server instance is running
-      if (res.status === 404) {
-        const fallbackForm = new FormData();
-        fallbackForm.append("name", product.name);
-        fallbackForm.append("category", product.category);
-        fallbackForm.append("label", product.label || "Fresh pick");
-        fallbackForm.append("description", product.description || product.desc || "");
-        fallbackForm.append("price", String(product.price));
-        fallbackForm.append("unit", product.unit || "per kg");
-        fallbackForm.append("stock_quantity", String(clamped));
-        fallbackForm.append("is_available", String(clamped > 0));
-        res = await fetch(`/api/products/${product.id}`, {
-          method: "PUT",
-          body: fallbackForm,
+      let updated;
+      try {
+        const res = await api.put(`/api/products/${product.id}/quantity`, {
+          stock_quantity: clamped,
         });
+        updated = res.data;
+      } catch (err) {
+        // Fallback to main PUT endpoint if older server instance is running
+        if (err.response?.status === 404) {
+          const fallbackForm = new FormData();
+          fallbackForm.append("name", product.name);
+          fallbackForm.append("category", product.category);
+          fallbackForm.append("label", product.label || "Fresh pick");
+          fallbackForm.append(
+            "description",
+            product.description || product.desc || ""
+          );
+          fallbackForm.append("price", String(product.price));
+          fallbackForm.append("unit", product.unit || "per kg");
+          fallbackForm.append("stock_quantity", String(clamped));
+          fallbackForm.append("is_available", String(clamped > 0));
+          const fallbackRes = await api.put(
+            `/api/products/${product.id}`,
+            fallbackForm
+          );
+          updated = fallbackRes.data;
+        } else {
+          throw err;
+        }
       }
 
-      if (!res.ok) throw new Error("Failed to update quantity on server");
-      const updated = await res.json();
       setProducts((prev) =>
         prev.map((p) =>
           p.id === updated.id
@@ -461,7 +458,11 @@ export default function AdminPanel() {
       );
       showToast(`${product.name} quantity updated to ${clamped}`);
     } catch (err) {
-      showToast(err.message);
+      showToast(
+        err.normalizedMessage ||
+          err.message ||
+          "Failed to update quantity on server"
+      );
       fetchProducts();
     }
   };
@@ -505,10 +506,9 @@ export default function AdminPanel() {
     );
 
     try {
-      const res = await fetch(`/api/products/${product.id}/variants`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const { data: saved } = await api.put(
+        `/api/products/${product.id}/variants`,
+        {
           variants: updatedVariants.map((v) => ({
             unit: v.unit,
             actual_price: Number(v.actual_price || v.price || 0),
@@ -516,10 +516,8 @@ export default function AdminPanel() {
             discount_percent: calcDiscountPercent(v.actual_price, v.price),
             enabled: Boolean(v.enabled),
           })),
-        }),
-      });
-      if (!res.ok) throw new Error("Failed to update weight option");
-      const saved = await res.json();
+        }
+      );
       setProducts((prev) => prev.map((p) => (p.id === saved.id ? saved : p)));
       showToast(
         `${product.name} (${unitToToggle}) turned ${
@@ -527,7 +525,9 @@ export default function AdminPanel() {
         }`
       );
     } catch (err) {
-      showToast(err.message);
+      showToast(
+        err.normalizedMessage || err.message || "Failed to update weight option"
+      );
       fetchProducts();
     }
   };
@@ -535,13 +535,10 @@ export default function AdminPanel() {
   const handleToggleAvailability = async (product) => {
     const nextState = !(product.is_available !== false && product.is_available !== 0);
     try {
-      const res = await fetch(`/api/products/${product.id}/availability`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_available: nextState }),
-      });
-      if (!res.ok) throw new Error("Failed to update availability");
-      const updated = await res.json();
+      const { data: updated } = await api.patch(
+        `/api/products/${product.id}/availability`,
+        { is_available: nextState }
+      );
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       showToast(
         `${updated.name} marked as ${
@@ -549,22 +546,24 @@ export default function AdminPanel() {
         }`
       );
     } catch (err) {
-      showToast(err.message);
+      showToast(
+        err.normalizedMessage || err.message || "Failed to update availability"
+      );
     }
   };
 
   const handleDeleteProductImage = async (product) => {
     if (!window.confirm(`Remove the image for "${product.name}"?`)) return;
     try {
-      const res = await fetch(`/api/products/${product.id}/image`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Failed to delete image");
-      const updated = await res.json();
+      const { data: updated } = await api.delete(
+        `/api/products/${product.id}/image`
+      );
       setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
       showToast(`Image removed for "${product.name}"`);
     } catch (err) {
-      showToast(err.message);
+      showToast(
+        err.normalizedMessage || err.message || "Failed to delete image"
+      );
     }
   };
 
@@ -576,14 +575,13 @@ export default function AdminPanel() {
     )
       return;
     try {
-      const res = await fetch(`/api/products/${product.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Failed to delete product");
+      await api.delete(`/api/products/${product.id}`);
       setProducts((prev) => prev.filter((p) => p.id !== product.id));
       showToast(`Deleted "${product.name}"`);
     } catch (err) {
-      showToast(err.message);
+      showToast(
+        err.normalizedMessage || err.message || "Failed to delete product"
+      );
     }
   };
 
@@ -690,15 +688,11 @@ export default function AdminPanel() {
             </button>
           </form>
 
-          <div className="mt-6 pt-4 border-t border-[#e5e8df] flex justify-between items-center text-xs text-[#667168]">
-            <span>
-              Default password:{" "}
-              <code className="font-bold text-[#123d2b]">navale123</code>
-            </span>
-            <Link to="/" className="font-bold text-[#123d2b] hover:underline">
-              ← Back to Store
-            </Link>
-          </div>
+         <div className="mt-6 pt-3 border-t border-[#e5e8df] flex justify-end items-center text-xs text-[#667168]">
+  <Link to="/" className="font-bold text-[#123d2b] hover:underline">
+    ← Back to Store
+  </Link>
+</div>
         </div>
       </div>
     );

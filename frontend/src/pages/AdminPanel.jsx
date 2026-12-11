@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { resolveImageUrl } from "./Storefront";
 import api from "../api/axiosInstance";
+import AdsManager from "../components/AdsManager";
+import OrdersCustomersManager from "../components/OrdersCustomersManager";
 
 const CATEGORIES = [
   { id: "fruits", label: "Fruits" },
@@ -13,10 +15,8 @@ const CATEGORIES = [
 
 const SIDEBAR_ITEMS = [
   { id: "products", label: "Products & Inventory", icon: "📦", badge: "Active" },
-  // { id: "orders", label: "WhatsApp Orders", icon: "🛒", badge: "Soon" },
-  // { id: "payments", label: "Payment Gateway", icon: "💳", badge: "Soon" },
-  // { id: "customers", label: "Customers", icon: "👥", badge: "Soon" },
-  // { id: "settings", label: "Store Settings", icon: "⚙️", badge: "Soon" },
+  { id: "orders", label: "Orders & Customers", icon: "🛒", badge: "Active" },
+  { id: "ads", label: "Offers & Ads", icon: "📢", badge: "Active" },
 ];
 
 const DEFAULT_VARIANTS = [
@@ -174,6 +174,7 @@ export default function AdminPanel() {
 
   const [activeNav, setActiveNav] = useState("products");
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [openAdModalSignal, setOpenAdModalSignal] = useState(0);
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -535,7 +536,7 @@ export default function AdminPanel() {
   const handleToggleAvailability = async (product) => {
     const nextState = !(product.is_available !== false && product.is_available !== 0);
     try {
-      const { data: updated } = await api.patch(
+      const { data: updated } = await api.post(
         `/api/products/${product.id}/availability`,
         { is_available: nextState }
       );
@@ -710,7 +711,7 @@ export default function AdminPanel() {
 
       {/* Left Sidebar Navigation */}
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-50 w-56 bg-[#123d2b] text-white flex flex-col transition-transform duration-200 shadow-xl lg:shadow-none ${
+        className={`fixed lg:static inset-y-0 left-0 z-50 w-56 bg-[#1f2937] text-white flex flex-col transition-transform duration-200 shadow-xl lg:shadow-none ${
           isSidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         }`}
       >
@@ -759,7 +760,7 @@ export default function AdminPanel() {
                 }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer border-0 text-left ${
                   active
-                    ? "bg-[#d8ef9a] text-[#123d2b] shadow-sm"
+                    ? "bg-[#e23744] text-white shadow-sm"
                     : "bg-transparent text-white/85 hover:bg-white/10 hover:text-white"
                 }`}
               >
@@ -821,7 +822,11 @@ export default function AdminPanel() {
                   "Dashboard"}
               </h1>
               <p className="text-[10.5px] text-[#667168] m-0 hidden sm:block truncate">
-                Manage store inventory, MRP &amp; selling prices, discounts, and stock availability
+                {activeNav === "orders"
+                  ? "View all buying customers, delivery addresses, WhatsApp orders, and update delivery status"
+                  : activeNav === "ads"
+                  ? "Create, edit, reorder, or toggle promotional hero offers and redirect links"
+                  : "Manage store inventory, MRP & selling prices, discounts, and stock availability"}
               </p>
             </div>
           </div>
@@ -837,9 +842,18 @@ export default function AdminPanel() {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="px-3.5 py-1.5 rounded-full bg-[#123d2b] hover:bg-[#1d573b] text-white text-[11px] sm:text-xs font-extrabold transition cursor-pointer border-0 shadow-xs whitespace-nowrap"
+                className="px-3.5 py-1.5 rounded-full bg-[#e23744] hover:bg-[#c81e2b] text-white text-[11px] sm:text-xs font-extrabold transition cursor-pointer border-0 shadow-xs whitespace-nowrap"
               >
                 ＋ Add Product
+              </button>
+            )}
+            {activeNav === "ads" && (
+              <button
+                type="button"
+                onClick={() => setOpenAdModalSignal((n) => n + 1)}
+                className="px-3.5 py-1.5 rounded-full bg-[#e23744] hover:bg-[#c81e2b] text-white text-[11px] sm:text-xs font-extrabold transition cursor-pointer border-0 shadow-xs whitespace-nowrap"
+              >
+                ＋ Add Offer
               </button>
             )}
           </div>
@@ -847,7 +861,14 @@ export default function AdminPanel() {
 
         {/* Body */}
         <main className="p-2.5 sm:p-4 lg:p-5 flex-1 max-w-[1600px] w-full mx-auto">
-          {activeNav !== "products" ? (
+          {activeNav === "orders" ? (
+            <OrdersCustomersManager showToast={showToast} />
+          ) : activeNav === "ads" ? (
+            <AdsManager
+              showToast={showToast}
+              externalOpenAddSignal={openAdModalSignal}
+            />
+          ) : activeNav !== "products" ? (
             <div className="bg-white rounded-2xl border border-[#e5e8df] p-8 text-center max-w-xl mx-auto my-6">
               <div className="w-12 h-12 rounded-2xl bg-[#e4f0c6] text-[#123d2b] text-xl grid place-items-center mx-auto mb-3">
                 {SIDEBAR_ITEMS.find((i) => i.id === activeNav)?.icon}

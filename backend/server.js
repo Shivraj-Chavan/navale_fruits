@@ -23,12 +23,28 @@ if (!fs.existsSync(uploadsDir)) {
 }
 
 // Middleware
-app.use(cors());
+const corsOptions = {
+  origin: true,
+  methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Admin-Auth"],
+};
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve uploaded product images
+// Serve uploaded product images (on localhost, fall back to live server for images uploaded in production)
 app.use("/uploads", express.static(uploadsDir));
+app.use("/uploads", (req, res, next) => {
+  const host = (req.hostname || "").toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1") {
+    const liveOrigin = (
+      process.env.LIVE_MEDIA_URL || "https://navalefresh.com"
+    ).replace(/\/+$/, "");
+    return res.redirect(302, `${liveOrigin}/uploads${req.path}`);
+  }
+  return next();
+});
 
 // Serve original static assets
 app.use(
@@ -721,7 +737,7 @@ app.put("/api/products/:id/variants", updateVariantsHandler);
 app.post("/api/products/:id/variants", updateVariantsHandler);
 
 // Toggle product availability
-app.patch("/api/products/:id/availability", async (req, res) => {
+const toggleAvailabilityHandler = async (req, res) => {
   try {
     const pool = getPool();
     const { id } = req.params;
@@ -774,13 +790,57 @@ app.patch("/api/products/:id/availability", async (req, res) => {
       error: err.message,
     });
   }
-});
+};
+app.patch("/api/products/:id/availability", toggleAvailabilityHandler);
+app.put("/api/products/:id/availability", toggleAvailabilityHandler);
+app.post("/api/products/:id/availability", toggleAvailabilityHandler);
 
-// Deduct stock quantities at checkout
+// Format order database row
+function formatOrderRow(row) {
+  let parsedItems = [];
+  if (row.items) {
+    try {
+      const parsed =
+        typeof row.items === "string" ? JSON.parse(row.items) : row.items;
+      if (Array.isArray(parsed)) parsedItems = parsed;
+    } catch {
+      parsedItems = [];
+    }
+  }
+  return {
+    id: row.id,
+    customer_name: row.customer_name || "",
+    customer_phone: row.customer_phone || "",
+    customer_address: row.customer_address || "",
+    order_note: row.order_note || "",
+    items: parsedItems,
+    total_items: Number(row.total_items || 0),
+    subtotal: Number(row.subtotal || 0),
+    order_type: row.order_type || "normal",
+    delivery_date: row.delivery_date || "",
+    delivery_slot: row.delivery_slot || "",
+    status: row.status || "pending",
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+// Deduct stock quantities & record customer WhatsApp order at checkout
 app.post("/api/orders/checkout", async (req, res) => {
   try {
     const pool = getPool();
-    const { items } = req.body;
+    const {
+      items,
+      customer_name = "",
+      customer_phone = "",
+      customer_address = "",
+      order_note = "",
+      subtotal = 0,
+      total_items = 0,
+      order_type = "normal",
+      delivery_date = "",
+      delivery_slot = "",
+    } = req.body;
 
     if (!Array.isArray(items)) {
       return res.status(400).json({
@@ -788,24 +848,78 @@ app.post("/api/orders/checkout", async (req, res) => {
       });
     }
 
-    for (const item of items) {
-      const qty = Number(item.qty);
+    const normalizedOrderType =
+      String(order_type || "normal").toLowerCase().trim() === "preorder"
+        ? "preorder"
+        : "normal";
 
-      if (!item.id || !Number.isFinite(qty) || qty <= 0) {
-        continue;
+    // Only deduct current in-store stock for immediate normal orders (not future pre-orders)
+    if (normalizedOrderType !== "preorder") {
+      for (const item of items) {
+        const qty = Number(item.qty);
+
+        if (!item.id || !Number.isFinite(qty) || qty <= 0) {
+          continue;
+        }
+
+        await pool.query(
+          `UPDATE products
+           SET stock_quantity = GREATEST(0, stock_quantity - ?),
+               is_available =
+                 CASE
+                   WHEN GREATEST(0, stock_quantity - ?) <= 0 THEN 0
+                   ELSE is_available
+                 END
+           WHERE id = ?`,
+          [qty, qty, item.id]
+        );
       }
+    }
 
-      await pool.query(
-        `UPDATE products
-         SET stock_quantity = GREATEST(0, stock_quantity - ?),
-             is_available =
-               CASE
-                 WHEN GREATEST(0, stock_quantity - ?) <= 0 THEN 0
-                 ELSE is_available
-               END
-         WHERE id = ?`,
-        [qty, qty, item.id]
+    // Save customer & order record into MySQL orders table
+    let savedOrder = null;
+    if (String(customer_name).trim() || String(customer_phone).trim()) {
+      const sanitizedItems = items.map((item) => ({
+        id: item.id,
+        name: String(item.name || "Product"),
+        unit: String(item.unit || ""),
+        price: Number(item.price || 0),
+        qty: Math.max(1, Number(item.qty || 1)),
+        image: String(item.image || ""),
+      }));
+      const computedQty =
+        Number(total_items) > 0
+          ? Number(total_items)
+          : sanitizedItems.reduce((sum, i) => sum + i.qty, 0);
+      const computedSubtotal =
+        Number(subtotal) > 0
+          ? Number(subtotal)
+          : sanitizedItems.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      const [orderResult] = await pool.query(
+        `INSERT INTO orders
+          (customer_name, customer_phone, customer_address, order_note, items, total_items, subtotal, order_type, delivery_date, delivery_slot, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+        [
+          String(customer_name || "Customer").trim(),
+          String(customer_phone || "").trim(),
+          String(customer_address || "").trim(),
+          String(order_note || "").trim(),
+          JSON.stringify(sanitizedItems),
+          computedQty,
+          computedSubtotal,
+          normalizedOrderType,
+          String(delivery_date || "").trim(),
+          String(delivery_slot || "").trim(),
+        ]
       );
+
+      const [orderRows] = await pool.query("SELECT * FROM orders WHERE id = ?", [
+        orderResult.insertId,
+      ]);
+      if (orderRows.length > 0) {
+        savedOrder = formatOrderRow(orderRows[0]);
+      }
     }
 
     const [rows] = await pool.query(
@@ -814,13 +928,135 @@ app.post("/api/orders/checkout", async (req, res) => {
 
     res.json({
       success: true,
+      order: savedOrder,
       products: rows.map(formatProductRow),
     });
   } catch (err) {
-    console.error("Error processing order stock deduction:", err);
+    console.error("Error processing order checkout:", err);
 
     res.status(500).json({
-      message: "Failed to update stock for order",
+      message: "Failed to process order",
+      error: err.message,
+    });
+  }
+});
+
+// Get all customer WhatsApp orders + aggregated unique customers summary
+app.get("/api/orders", async (_req, res) => {
+  try {
+    const pool = getPool();
+    const [rows] = await pool.query(
+      "SELECT * FROM orders ORDER BY created_at DESC, id DESC"
+    );
+    const orders = rows.map(formatOrderRow);
+
+    // Aggregate unique buyers by normalized mobile number
+    const customerMap = new Map();
+    for (const ord of orders) {
+      const phoneKey =
+        String(ord.customer_phone || "")
+          .replace(/[^0-9]/g, "")
+          .slice(-10) || `anon-${ord.id}`;
+
+      const existing = customerMap.get(phoneKey);
+      if (!existing) {
+        customerMap.set(phoneKey, {
+          phone_key: phoneKey,
+          customer_name: ord.customer_name,
+          customer_phone: ord.customer_phone,
+          customer_address: ord.customer_address,
+          total_orders: 1,
+          delivered_orders: ord.status === "delivered" ? 1 : 0,
+          total_spent: ord.status !== "cancelled" ? Number(ord.subtotal || 0) : 0,
+          last_order_at: ord.created_at,
+          last_status: ord.status,
+          last_items: ord.items,
+        });
+      } else {
+        existing.total_orders += 1;
+        if (ord.status === "delivered") existing.delivered_orders += 1;
+        if (ord.status !== "cancelled") {
+          existing.total_spent += Number(ord.subtotal || 0);
+        }
+      }
+    }
+
+    res.json({
+      orders,
+      customers: Array.from(customerMap.values()),
+    });
+  } catch (err) {
+    console.error("Error fetching orders:", err);
+    res.status(500).json({
+      message: "Failed to fetch customer orders",
+      error: err.message,
+    });
+  }
+});
+
+// Update order status (pending | confirmed | delivered | cancelled)
+const updateOrderStatusHandler = async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+    const { status } = req.body;
+    const allowed = ["pending", "confirmed", "delivered", "cancelled"];
+    const nextStatus = String(status || "").toLowerCase().trim();
+
+    if (!allowed.includes(nextStatus)) {
+      return res.status(400).json({
+        message: `Invalid status. Allowed: ${allowed.join(", ")}`,
+      });
+    }
+
+    const [existingRows] = await pool.query(
+      "SELECT * FROM orders WHERE id = ?",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+
+    await pool.query("UPDATE orders SET status = ? WHERE id = ?", [
+      nextStatus,
+      id,
+    ]);
+
+    const [updatedRows] = await pool.query(
+      "SELECT * FROM orders WHERE id = ?",
+      [id]
+    );
+    res.json(formatOrderRow(updatedRows[0]));
+  } catch (err) {
+    console.error("Error updating order status:", err);
+    res.status(500).json({
+      message: "Failed to update order status",
+      error: err.message,
+    });
+  }
+};
+app.patch("/api/orders/:id/status", updateOrderStatusHandler);
+app.put("/api/orders/:id/status", updateOrderStatusHandler);
+app.post("/api/orders/:id/status", updateOrderStatusHandler);
+
+// Delete order record
+app.delete("/api/orders/:id", async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+    const [existingRows] = await pool.query(
+      "SELECT * FROM orders WHERE id = ?",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({ message: "Order not found." });
+    }
+    await pool.query("DELETE FROM orders WHERE id = ?", [id]);
+    res.json({ success: true, id: Number(id) });
+  } catch (err) {
+    console.error("Error deleting order:", err);
+    res.status(500).json({
+      message: "Failed to delete order",
       error: err.message,
     });
   }
@@ -902,6 +1138,383 @@ app.delete("/api/products/:id", async (req, res) => {
       error: err.message,
     });
   }
+});
+
+// =====================================================
+// ADVERTISEMENTS / OFFERS API ROUTES
+// =====================================================
+
+function formatAdvertisementRow(row) {
+  const offerPrice =
+    row.offer_price !== null && row.offer_price !== undefined
+      ? Number(row.offer_price)
+      : null;
+  const actualPrice =
+    row.actual_price !== null && row.actual_price !== undefined
+      ? Number(row.actual_price)
+      : null;
+
+  return {
+    id: row.id,
+    title: row.title || "",
+    subtitle: row.subtitle || "",
+    badge: row.badge || "SPECIAL OFFER",
+    price_text: row.price_text || "",
+    offer_price: offerPrice,
+    actual_price: actualPrice,
+    discount_percent:
+      actualPrice && offerPrice ? calcDiscountPercent(actualPrice, offerPrice) : 0,
+    cta_text: row.cta_text || "Shop Now",
+    redirect_url: row.redirect_url || "#shop",
+    image: row.image || "",
+    theme: row.theme || "berry",
+    display_order: Number(row.display_order || 0),
+    is_active: Boolean(row.is_active),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+// Get all advertisements (supports ?activeOnly=true)
+app.get("/api/advertisements", async (req, res) => {
+  try {
+    const pool = getPool();
+    const activeOnly =
+      req.query.activeOnly === "true" || req.query.activeOnly === "1";
+
+    const sql = activeOnly
+      ? "SELECT * FROM advertisements WHERE is_active = 1 ORDER BY display_order ASC, id DESC"
+      : "SELECT * FROM advertisements ORDER BY display_order ASC, id DESC";
+
+    const [rows] = await pool.query(sql);
+    res.json(rows.map(formatAdvertisementRow));
+  } catch (err) {
+    console.error("Error fetching advertisements:", err);
+    res.status(500).json({
+      message: "Failed to fetch advertisements",
+      error: err.message,
+    });
+  }
+});
+
+// Create advertisement (with optional image upload or imageUrl)
+app.post("/api/advertisements", upload.single("imageFile"), async (req, res) => {
+  try {
+    const pool = getPool();
+    const {
+      title,
+      subtitle = "",
+      badge = "SPECIAL OFFER",
+      price_text = "",
+      offer_price = "",
+      actual_price = "",
+      cta_text = "Shop Now",
+      redirect_url = "#shop",
+      imageUrl = "",
+      theme = "berry",
+      display_order = 0,
+      is_active = "true",
+    } = req.body;
+
+    if (!title || !String(title).trim()) {
+      return res.status(400).json({
+        message: "Advertisement title is required.",
+      });
+    }
+
+    const finalImage = req.file
+      ? `/uploads/${req.file.filename}`
+      : String(imageUrl || "").trim();
+
+    const parsedOffer =
+      offer_price !== "" && offer_price !== null && offer_price !== undefined
+        ? Number(offer_price)
+        : null;
+    const parsedActual =
+      actual_price !== "" && actual_price !== null && actual_price !== undefined
+        ? Number(actual_price)
+        : null;
+    const parsedOrder = Number.isFinite(Number(display_order))
+      ? Math.floor(Number(display_order))
+      : 0;
+    const activeFlag =
+      is_active === true || is_active === "true" || is_active === "1" || is_active === 1
+        ? 1
+        : 0;
+
+    const [result] = await pool.query(
+      `INSERT INTO advertisements
+        (title, subtitle, badge, price_text, offer_price, actual_price, cta_text, redirect_url, image, theme, display_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        String(title).trim(),
+        String(subtitle || "").trim(),
+        String(badge || "SPECIAL OFFER").trim(),
+        String(price_text || "").trim(),
+        Number.isFinite(parsedOffer) ? parsedOffer : null,
+        Number.isFinite(parsedActual) ? parsedActual : null,
+        String(cta_text || "Shop Now").trim(),
+        String(redirect_url || "#shop").trim(),
+        finalImage,
+        String(theme || "berry").trim(),
+        parsedOrder,
+        activeFlag,
+      ]
+    );
+
+    const [createdRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [result.insertId]
+    );
+    res.status(201).json(formatAdvertisementRow(createdRows[0]));
+  } catch (err) {
+    console.error("Error creating advertisement:", err);
+    res.status(500).json({
+      message: "Failed to create advertisement",
+      error: err.message,
+    });
+  }
+});
+
+// Update advertisement
+app.put("/api/advertisements/:id", upload.single("imageFile"), async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+
+    const [existingRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({ message: "Advertisement not found." });
+    }
+    const existing = existingRows[0];
+
+    const {
+      title,
+      subtitle,
+      badge,
+      price_text,
+      offer_price,
+      actual_price,
+      cta_text,
+      redirect_url,
+      imageUrl,
+      removeImage,
+      theme,
+      display_order,
+      is_active,
+    } = req.body;
+
+    let finalImage = existing.image || "";
+    if (req.file) {
+      deleteLocalFileIfUploaded(existing.image);
+      finalImage = `/uploads/${req.file.filename}`;
+    } else if (removeImage === "true" || removeImage === true) {
+      deleteLocalFileIfUploaded(existing.image);
+      finalImage = "";
+    } else if (imageUrl !== undefined) {
+      const cleaned = String(imageUrl || "").trim();
+      if (cleaned !== existing.image) {
+        deleteLocalFileIfUploaded(existing.image);
+      }
+      finalImage = cleaned;
+    }
+
+    const parsedOffer =
+      offer_price === undefined
+        ? existing.offer_price
+        : offer_price === "" || offer_price === null
+        ? null
+        : Number(offer_price);
+    const parsedActual =
+      actual_price === undefined
+        ? existing.actual_price
+        : actual_price === "" || actual_price === null
+        ? null
+        : Number(actual_price);
+    const parsedOrder =
+      display_order !== undefined && Number.isFinite(Number(display_order))
+        ? Math.floor(Number(display_order))
+        : existing.display_order;
+    const activeFlag =
+      is_active === undefined
+        ? existing.is_active
+        : is_active === true ||
+          is_active === "true" ||
+          is_active === "1" ||
+          is_active === 1
+        ? 1
+        : 0;
+
+    await pool.query(
+      `UPDATE advertisements
+       SET title = ?, subtitle = ?, badge = ?, price_text = ?, offer_price = ?, actual_price = ?,
+           cta_text = ?, redirect_url = ?, image = ?, theme = ?, display_order = ?, is_active = ?
+       WHERE id = ?`,
+      [
+        title !== undefined ? String(title).trim() : existing.title,
+        subtitle !== undefined ? String(subtitle).trim() : existing.subtitle,
+        badge !== undefined ? String(badge).trim() : existing.badge,
+        price_text !== undefined ? String(price_text).trim() : existing.price_text,
+        Number.isFinite(parsedOffer) ? parsedOffer : null,
+        Number.isFinite(parsedActual) ? parsedActual : null,
+        cta_text !== undefined ? String(cta_text).trim() : existing.cta_text,
+        redirect_url !== undefined ? String(redirect_url).trim() : existing.redirect_url,
+        finalImage,
+        theme !== undefined ? String(theme).trim() : existing.theme,
+        parsedOrder,
+        activeFlag,
+        id,
+      ]
+    );
+
+    const [updatedRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [id]
+    );
+    res.json(formatAdvertisementRow(updatedRows[0]));
+  } catch (err) {
+    console.error("Error updating advertisement:", err);
+    res.status(500).json({
+      message: "Failed to update advertisement",
+      error: err.message,
+    });
+  }
+});
+
+// Toggle advertisement active status
+const toggleAdvertisementStatusHandler = async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+    const { is_active } = req.body;
+
+    const [existingRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({ message: "Advertisement not found." });
+    }
+
+    const activeFlag =
+      is_active === true ||
+      is_active === "true" ||
+      is_active === "1" ||
+      is_active === 1
+        ? 1
+        : 0;
+
+    await pool.query(
+      "UPDATE advertisements SET is_active = ? WHERE id = ?",
+      [activeFlag, id]
+    );
+
+    const [updatedRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [id]
+    );
+    res.json(formatAdvertisementRow(updatedRows[0]));
+  } catch (err) {
+    console.error("Error toggling advertisement status:", err);
+    res.status(500).json({
+      message: "Failed to update advertisement status",
+      error: err.message,
+    });
+  }
+};
+app.patch("/api/advertisements/:id/status", toggleAdvertisementStatusHandler);
+app.put("/api/advertisements/:id/status", toggleAdvertisementStatusHandler);
+app.post("/api/advertisements/:id/status", toggleAdvertisementStatusHandler);
+
+// Delete advertisement
+app.delete("/api/advertisements/:id", async (req, res) => {
+  try {
+    const pool = getPool();
+    const { id } = req.params;
+
+    const [existingRows] = await pool.query(
+      "SELECT * FROM advertisements WHERE id = ?",
+      [id]
+    );
+    if (existingRows.length === 0) {
+      return res.status(404).json({ message: "Advertisement not found." });
+    }
+
+    deleteLocalFileIfUploaded(existingRows[0].image);
+    await pool.query("DELETE FROM advertisements WHERE id = ?", [id]);
+
+    res.json({ success: true, id: Number(id) });
+  } catch (err) {
+    console.error("Error deleting advertisement:", err);
+    res.status(500).json({
+      message: "Failed to delete advertisement",
+      error: err.message,
+    });
+  }
+});
+
+// Upload optional image for WhatsApp Broadcast campaigns
+app.post("/api/broadcast/upload", upload.single("imageFile"), (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        message: "Please select an image file to upload.",
+      });
+    }
+    const imagePath = `/uploads/${req.file.filename}`;
+    const publicBase = (
+      process.env.LIVE_MEDIA_URL || "https://navalefresh.com"
+    ).replace(/\/+$/, "");
+
+    return res.status(201).json({
+      success: true,
+      image: imagePath,
+      publicUrl: `${publicBase}${imagePath}`,
+      promoUrl: `${publicBase}/promo/${encodeURIComponent(req.file.filename)}`,
+    });
+  } catch (err) {
+    console.error("Error uploading broadcast image:", err);
+    return res.status(500).json({
+      success: false,
+      message: "Failed to upload broadcast image.",
+      error: err.message,
+    });
+  }
+});
+
+// Open Graph rich preview page so WhatsApp renders the uploaded offer photo as a top card
+app.get("/promo/:filename", (req, res) => {
+  const safeFile = path.basename(String(req.params.filename || ""));
+  const publicBase = (
+    process.env.LIVE_MEDIA_URL || "https://navalefresh.com"
+  ).replace(/\/+$/, "");
+  const imageUrl = `${publicBase}/uploads/${encodeURIComponent(safeFile)}`;
+  const storeUrl = `${publicBase}/`;
+
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.send(`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Navale Fruits &amp; Vegetables — Fresh Today in Ulwe</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Navale Fruits &amp; Vegetables" />
+  <meta property="og:title" content="Navale Fruits &amp; Vegetables — Fresh Today in Ulwe" />
+  <meta property="og:description" content="Farm-fresh fruits, daily vegetables, grains, rice &amp; Amrut Bakery (No Maida). Free Home Delivery &amp; Cash on Delivery!" />
+  <meta property="og:image" content="${imageUrl}" />
+  <meta property="og:url" content="${storeUrl}" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="${imageUrl}" />
+  <meta http-equiv="refresh" content="0;url=${storeUrl}" />
+</head>
+<body>
+  <p>Redirecting to <a href="${storeUrl}">Navale Fruits &amp; Vegetables</a>...</p>
+</body>
+</html>`);
 });
 
 // =====================================================

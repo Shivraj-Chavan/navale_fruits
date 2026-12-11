@@ -1,10 +1,22 @@
 import axios from "axios";
 
-// Base API URL: can be overridden via VITE_API_BASE_URL in .env, defaults to "/"
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || "/").replace(
-  /\/+$/,
-  ""
-);
+const isCapacitorNative =
+  typeof window !== "undefined" &&
+  Boolean(window.Capacitor && window.Capacitor.isNativePlatform?.());
+
+const isLocalBrowser =
+  typeof window !== "undefined" &&
+  !isCapacitorNative &&
+  (window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1") &&
+  Boolean(window.location.port);
+
+// Use same-origin relative URL ("") on localhost:<port> so Vite proxies /api & /uploads
+// to http://localhost:5001 without cross-origin CORS issues (and Express on :5001 serves directly).
+// In production & Capacitor Android app, use VITE_API_BASE_URL (https://navalefresh.com).
+export const API_BASE_URL = (
+  isLocalBrowser ? "" : import.meta.env.VITE_API_BASE_URL || "/"
+).replace(/\/+$/, "");
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL || "/",

@@ -155,6 +155,7 @@ async function initDatabase() {
   pool = mysql.createPool({
     ...dbConfig,
     database: DB_NAME,
+    timezone: "Z",
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
@@ -224,6 +225,67 @@ async function initDatabase() {
       );
     }
     console.log("Seeded initial 12 Navale products into MySQL database.");
+  }
+
+  // Create advertisements / hero offers table for admin-managed promotional cards
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS advertisements (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(255) NOT NULL,
+      subtitle VARCHAR(255) DEFAULT '',
+      badge VARCHAR(80) DEFAULT 'MEGA OFFER',
+      price_text VARCHAR(120) DEFAULT '',
+      offer_price DECIMAL(10, 2) NULL,
+      actual_price DECIMAL(10, 2) NULL,
+      cta_text VARCHAR(80) DEFAULT 'Shop Now',
+      redirect_url VARCHAR(500) DEFAULT '#shop',
+      image TEXT,
+      theme VARCHAR(40) DEFAULT 'berry',
+      display_order INT NOT NULL DEFAULT 0,
+      is_active TINYINT(1) NOT NULL DEFAULT 1,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Create customer WhatsApp orders table so Admin Panel can track all buyers & orders
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS orders (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      customer_name VARCHAR(160) NOT NULL,
+      customer_phone VARCHAR(40) NOT NULL,
+      customer_address TEXT NOT NULL,
+      order_note TEXT,
+      items LONGTEXT NOT NULL,
+      total_items INT NOT NULL DEFAULT 0,
+      subtotal DECIMAL(10, 2) NOT NULL DEFAULT 0,
+      order_type VARCHAR(20) NOT NULL DEFAULT 'normal',
+      delivery_date VARCHAR(40) DEFAULT '',
+      delivery_slot VARCHAR(40) DEFAULT '',
+      status VARCHAR(30) NOT NULL DEFAULT 'pending',
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Safe migrations for existing orders table (order_type, delivery_date, delivery_slot)
+  const [orderTypeCols] = await pool.query(`SHOW COLUMNS FROM orders LIKE 'order_type'`);
+  if (orderTypeCols.length === 0) {
+    await pool.query(
+      `ALTER TABLE orders ADD COLUMN order_type VARCHAR(20) NOT NULL DEFAULT 'normal' AFTER subtotal`
+    );
+  }
+  const [deliveryDateCols] = await pool.query(`SHOW COLUMNS FROM orders LIKE 'delivery_date'`);
+  if (deliveryDateCols.length === 0) {
+    await pool.query(
+      `ALTER TABLE orders ADD COLUMN delivery_date VARCHAR(40) DEFAULT '' AFTER order_type`
+    );
+  }
+  const [deliverySlotCols] = await pool.query(`SHOW COLUMNS FROM orders LIKE 'delivery_slot'`);
+  if (deliverySlotCols.length === 0) {
+    await pool.query(
+      `ALTER TABLE orders ADD COLUMN delivery_slot VARCHAR(40) DEFAULT '' AFTER delivery_date`
+    );
   }
 
   return pool;
